@@ -279,7 +279,8 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .mt-sum-total { font-weight: 700; font-size: 15px; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 7px !important; }
 .ctile .cv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.ctiles.three { grid-template-columns: repeat(3, 1fr); }
+.ctiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ctiles.three .ctile { min-width: 0; }
 @media (max-width: 600px) { .ctiles.three { gap: 8px; } .ctiles.three .ctile { padding: 10px; } .ctiles.three .ct { font-size: 12px; } .ctiles.three .cv { font-size: 14px; } }
 .acc-tabs { margin: 0 0 12px; }
 /* Barra de reparto de lo invertido (paleta categórica validada, orden fijo) */
@@ -308,3 +309,16 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .mt-block > span:last-child { font-size: 15.5px; font-weight: 800; }
 .mt-row .muted { font-size: 13.5px; }
 .mt-block > span:not(:first-child) { text-transform: none; letter-spacing: 0; }
+/* Móvil: en las bandas, título y % arriba en una línea; cifras debajo alineadas con las columnas */
+@media (max-width: 600px) {
+  .mt-row { grid-template-columns: 1fr .92fr .92fr 1.16fr; }
+  .mt-row > span { min-width: 0; }
+  .mt-block { row-gap: 4px; padding: 8px 8px; }
+  .mt-block > span:first-child { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .mt-block .mt-pct { display: inline; margin: 0; }
+  .mt-block > span:nth-child(2) { grid-column: 2; }
+  .mt-block > span:not(:first-child) { font-size: 12px; white-space: nowrap; }
+  .mt-block > span:last-child { font-size: 13px; white-space: normal; }
+  .mt-total { font-size: 12.5px !important; column-gap: 6px; }
+  .ctiles.three .cv { white-space: normal; overflow: visible; font-size: 13.5px; line-height: 1.25; }
+}

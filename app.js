@@ -1093,7 +1093,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.13</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.14</p>`;
 }
 
 function recRow(r) {
