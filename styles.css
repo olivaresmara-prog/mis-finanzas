@@ -455,3 +455,16 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .mt-src .tot { font-weight: 700; }
 .mt-src .tot > span:first-child { color: var(--text); }
 .mt-h2 { margin-top: 2px; }
+
+/* Análisis: 4 bloques con círculo central */
+.an-grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.an-tile { border: 0; font: inherit; cursor: pointer; aspect-ratio: 1 / 1; min-height: 140px; max-height: 260px; width: 100%; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; background: var(--cb); color: var(--cf); text-align: left; }
+.an-tile span { font-weight: 700; font-size: 16px; line-height: 1.25; }
+.an-tile:hover { filter: brightness(.97); }
+.an-1, .an-3 { align-items: flex-end; text-align: right; }
+.an-2, .an-3 { flex-direction: column-reverse; }
+.an-0 span, .an-2 span { padding-right: 34px; } .an-1 span, .an-3 span { padding-left: 34px; }
+.an-ring { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; transform: translate(-50%, -50%); pointer-events: none; }
+.an-ring-bg { fill: var(--bg); }
+@media (prefers-color-scheme: dark) { .an-tile { background: var(--cbd); color: var(--cfd); } }
+@media (min-width: 700px) { .an-grid { max-width: 620px; margin: 0 auto; } .an-ring { width: 120px; height: 120px; } .an-tile span { font-size: 18px; } }

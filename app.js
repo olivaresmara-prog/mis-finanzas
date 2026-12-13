@@ -377,7 +377,7 @@ function viewHome() {
       ${pend.map((r) => `<div class="pending">
         <div class="row-icon">${TYPES[r.type].icon}</div>
         <div class="grow"><div class="row-title">${esc(r.name)}</div>
-        <div class="row-sub">${fmtShort(r.nextDate)} · ${esc(r.type === 'transfer' ? `${accName(r.accountId)} → ${accName(r.toAccountId)}` : accName(r.accountId))}</div></div>
+        <div class="row-sub">${fmtShort(r.nextDate)} (${esc(r.type === 'transfer' ? `${accName(r.accountId)} → ${accName(r.toAccountId)}` : accName(r.accountId))})</div></div>
         <div class="row-amt ${r.type === 'income' ? 'pos' : ''}">${hm(+r.amount)}</div>
         <button class="btn small" data-action="rec-confirm" data-id="${r.id}" title="Confirmar">✓</button>
         <button class="btn small secondary" data-action="rec-edit-confirm" data-id="${r.id}" title="Cambiar importe">✎</button>
@@ -394,7 +394,7 @@ function viewHome() {
     const fl = accs.map((a) => flags[a.id]).filter(Boolean);
     return `<div class="gcard-row k-${g.kinds[0]}">
       <button class="gcard" data-action="open-group" data-g="${g.key}">${kindIcon(g.kinds[0])}
-        <span class="gc-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${total > 0 && gSum > 0 ? ` · ${pct0(total, gSum)}` : ''}${fl.length ? ` · ${esc(fl.length === 1 ? fl[0].toLowerCase() : `${fl.length} avisos`)}` : ''}</small></span>
+        <span class="gc-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${total > 0 && gSum > 0 ? ` (${pct0(total, gSum)})` : ''}${fl.length ? `, ${esc(fl.length === 1 ? fl[0].toLowerCase() : `${fl.length} avisos`)}` : ''}</small></span>
         <span class="gc-v">${hm(total)}</span><span class="gc-chev" aria-hidden="true">›</span></button>
       <button class="gplus" data-action="group-add" data-g="${g.key}" aria-label="${GROUP_ADD_LABEL[g.key]}" title="${GROUP_ADD_LABEL[g.key]}">+</button></div>`;
   }).join('') + '</div>';
@@ -421,7 +421,7 @@ function groupItems(g, bal) {
     let sub = a.available ? 'Disponible' : 'Inmovilizado';
     if (a.kind === 'deposito' && a.maturityDate) sub = flags[a.id] || `Vence ${fmtDate(a.maturityDate)}`;
     else if (showGain(a) && b.gain && !hideAmounts) sub = `${signed(b.gain)}${b.gainPct !== null ? ` (${pct(b.gainPct)})` : ''}`;
-    const p = posTot > 0 && b.balance > 0 ? ` · ${pct0(b.balance, posTot)}` : '';
+    const p = posTot > 0 && b.balance > 0 ? ` (${pct0(b.balance, posTot)})` : '';
     return { a, b, cv, html: `<button class="acard" style="${cv.style}" data-action="open-account" data-id="${a.id}">${kindIcon(a.kind)}
       <span class="gc-t"><span>${dot}${esc(a.name)}</span><small>${esc(sub)}${p}</small></span><span class="gc-v">${hm(b.balance)}</span><span class="gc-chev" aria-hidden="true">›</span></button>` };
   });
@@ -441,7 +441,7 @@ function movRow(m, ctxAccountId = null) {
   let title, sub, cls = '', amt;
   const a = +m.amount || 0;
   switch (m.type) {
-    case 'expense': title = m.note || normCat(m.category); sub = `${normCat(m.category)}${m.fixed ? ' · fijo' : ''}`; cls = 'neg'; amt = signed(-a); break;
+    case 'expense': title = m.note || normCat(m.category); sub = `${normCat(m.category)}${m.fixed ? ' (fijo)' : ''}`; cls = 'neg'; amt = signed(-a); break;
     case 'income': title = m.note || m.category || 'Ingreso'; sub = m.category || ''; cls = 'pos'; amt = signed(a); break;
     case 'transfer':
       title = m.note || 'Traspaso'; sub = `${accName(m.accountId)} → ${accName(m.toAccountId)}`;
@@ -453,12 +453,12 @@ function movRow(m, ctxAccountId = null) {
     case 'yield': title = m.note || 'Rendimiento'; sub = 'Intereses / rentabilidad'; cls = 'pos'; amt = signed(a); break;
     case 'set': title = m.note || 'Saldo actualizado'; sub = 'Actualización de saldo'; amt = `= ${money(a)}`; break;
   }
-  const where = ctxAccountId || m.type === 'transfer' ? '' : ` · ${accName(m.accountId)}`;
+  const where = ctxAccountId || m.type === 'transfer' ? '' : ` (${accName(m.accountId)})`;
   let badge = '';
   if (ctxAccountId && !applies(ctxAccountId, m.date)) { badge = ' <span class="badge" title="Anterior al saldo inicial de esta cuenta: no cambia su saldo">histórico</span>'; }
   return `<li class="row" data-action="edit-mov" data-id="${m.id}">
     <div class="row-icon">${T.icon}</div>
-    <div class="row-main"><div class="row-title">${esc(title)}${badge}</div><div class="row-sub">${fmtShort(m.date)}${sub ? ' · ' + esc(sub) : ''}${esc(where)}</div></div>
+    <div class="row-main"><div class="row-title">${esc(title)}${badge}</div><div class="row-sub">${fmtShort(m.date)}${sub ? ': ' + esc(sub) : ''}${esc(where)}</div></div>
     <div class="row-amt ${cls}">${amt}</div></li>`;
 }
 
@@ -478,9 +478,9 @@ function viewAccounts() {
     for (const a of group) {
       const b = bal[a.id];
       let sub = a.available ? 'Disponible' : 'Inmovilizado';
-      if (a.kind === 'deposito' && a.maturityDate) sub = `Vence ${fmtDate(a.maturityDate)}${a.tae ? ` · ${String(a.tae).replace('.', ',')}% TAE` : ''}`;
-      if (a.kind === 'pension') sub = [a.entity, a.pensionType === 'empleo' ? 'de empleo' : 'individual', `${money(contributedInYear(a.id, new Date().getFullYear()))} aportados este año`].filter(Boolean).join(' · ');
-      if (a.kind === 'robo') sub = [a.entity, a.risk ? `perfil ${a.risk}/10` : '', a.feePct ? `${amountInput(a.feePct)}% com.` : ''].filter(Boolean).join(' · ') || 'Inmovilizado';
+      if (a.kind === 'deposito' && a.maturityDate) sub = `Vence ${fmtDate(a.maturityDate)}${a.tae ? ` (${String(a.tae).replace('.', ',')}% TAE)` : ''}`;
+      if (a.kind === 'pension') sub = [a.entity, a.pensionType === 'empleo' ? 'de empleo' : 'individual', `${money(contributedInYear(a.id, new Date().getFullYear()))} aportados este año`].filter(Boolean).join(', ');
+      if (a.kind === 'robo') sub = [a.entity, a.risk ? `perfil ${a.risk}/10` : '', a.feePct ? `${amountInput(a.feePct)}% com.` : ''].filter(Boolean).join(', ') || 'Inmovilizado';
       if (a.archived) sub = 'Archivada';
       const g = showGain(a) && b.gain !== 0 ? `<small class="${b.gain >= 0 ? 'pos' : 'neg'}">${signed(b.gain)}${b.gainPct !== null ? ` (${pct(b.gainPct)})` : ''}</small>` : '';
       h += `<li class="row" data-action="open-account" data-id="${a.id}"><div class="row-icon">${KINDS[a.kind]?.icon || '📁'}</div>
@@ -500,7 +500,7 @@ function viewAccount(a) {
   const bal = computeBalances(), b = bal[a.id];
   const movs = sortedMovements().filter((m) => m.accountId === a.id || m.toAccountId === a.id).reverse();
   const vi = isInvest(a) ? valuationInfo(a) : null;
-  let h = `<section class="card hero"><div class="label">${esc(KINDS[a.kind]?.label || '')} · ${a.available ? 'Disponible' : 'Inmovilizado'}${a.archived ? ' · Archivada' : ''}${vi && vi.since ? ' · <strong>valor estimado</strong>' : ''}</div>
+  let h = `<section class="card hero"><div class="label">${esc(KINDS[a.kind]?.label || '')}, ${a.available ? 'disponible' : 'inmovilizado'}${a.archived ? ' (archivada)' : ''}${vi && vi.since ? ' (<strong>valor estimado</strong>)' : ''}</div>
     <div class="big">${money(b.balance)}</div>
     ${vi && vi.since ? `<p class="hint" style="margin:-6px 0 12px">Última valoración ${money(vi.lastValue)} (${fmtShort(vi.lastDate)}) + ${money(vi.since)} aportados desde entonces.</p>` : ''}`;
   if (showGain(a)) {
@@ -530,7 +530,7 @@ function viewAccount(a) {
         <div><div class="k">Fondos (valor actual)</div><div class="v">${money(b.balance - ci.cash)}</div></div>
         <div><div class="k">Efectivo sin invertir${ci.real ? '' : ' (estimado)'}</div><div class="v">${money(ci.cash)}</div></div></div>
         <p class="hint" style="margin:8px 0 0">${ci.real ? `Según tu última valoración (${fmtShort(ci.date)}).` : `Estimado con la regla de tu cartera: ${a.cashFixed ? money(+a.cashFixed) : ''}${a.cashFixed && a.cashPct ? ' + ' : ''}${a.cashPct ? amountInput(a.cashPct) + ' % del valor' : ''}. Al actualizar el valor puedes indicar el efectivo real.`}</p>` : ''}
-      ${eq !== null ? `<div class="catbar" style="margin-top:14px"><div class="top"><span>Renta variable ${eq}%${ci ? ` · ${money((b.balance - ci.cash) * eq / 100)}` : ''}</span><span>Renta fija ${100 - eq}%${ci ? ` · ${money((b.balance - ci.cash) * (100 - eq) / 100)}` : ''}</span></div>
+      ${eq !== null ? `<div class="catbar" style="margin-top:14px"><div class="top"><span>Renta variable ${eq}%${ci ? ` (${money((b.balance - ci.cash) * eq / 100)})` : ''}</span><span>Renta fija ${100 - eq}%${ci ? ` (${money((b.balance - ci.cash) * (100 - eq) / 100)})` : ''}</span></div>
         <div class="track"><div class="fill" style="width:${eq}%"></div></div></div>${ci ? '<p class="hint" style="margin:4px 0 0">Reparto sobre la parte invertida.</p>' : ''}` : ''}</section>`;
   }
   if (a.kind === 'pension') {
@@ -613,7 +613,7 @@ function openFlowSheet() {
     return `<div class="fs-group"><div class="row" style="cursor:default"><div class="row-icon">${icon}</div>
         <div class="row-main"><div class="row-title">${esc(title)}</div><div class="row-sub">${g.items.length} ${k === 'contrib' ? (g.items.length === 1 ? 'aportación' : 'aportaciones') : (g.items.length === 1 ? 'traspaso' : 'traspasos')}</div></div>
         <div class="row-amt">${money(g.total)}</div></div>
-      <ul class="fs-items">${g.items.map((mv) => `<li><span>${fmtShort(mv.date)}${k === 'contrib' ? ` · desde ${esc(accName(mv.accountId))}` : ''}${mv.note ? ` · ${esc(mv.note)}` : ''}</span><span>${money(+mv.amount)}</span></li>`).join('')}</ul></div>`;
+      <ul class="fs-items">${g.items.map((mv) => `<li><span>${fmtShort(mv.date)}${k === 'contrib' ? `: desde ${esc(accName(mv.accountId))}` : ''}${mv.note ? ` (${esc(mv.note)})` : ''}</span><span>${money(+mv.amount)}</span></li>`).join('')}</ul></div>`;
   }).join('');
   openSheet(k === 'contrib' ? 'Aportaciones' : 'Traspasos', `
     <div class="month-nav"><button data-action="fs-prev" aria-label="Mes anterior">‹</button><strong>${monthLabel(y, m)}</strong><button data-action="fs-next" aria-label="Mes siguiente">›</button></div>
@@ -647,14 +647,14 @@ function accountMonthCard(a) {
   const base = startBal + tIn, spent = tH + tC + tD + tOut;
   const p = (v) => (base > 0 ? `${((v / base) * 100).toLocaleString('es-ES', { maximumFractionDigits: 2 })} %` : '');
   const label = (x) => {
-    if (x.type === 'transfer') return x.toAccountId === a.id ? `${x.note || 'Traspaso'} · desde ${accName(x.accountId)}` : `${x.note || 'Traspaso'} · a ${accName(x.toAccountId)}`;
+    if (x.type === 'transfer') return x.toAccountId === a.id ? `${x.note || 'Traspaso'} (desde ${accName(x.accountId)})` : `${x.note || 'Traspaso'} (a ${accName(x.toAccountId)})`;
     if (x.type === 'yield') return x.note || 'Rendimiento';
     return x.note || x.category || TYPES[x.type].label;
   };
   // Entradas en positivo (+) y salidas en negativo (−)
   const block = (title, arr, total, cls, showPct, sg = -1) => arr.length ? `<div class="am-group">
       <div class="am-head ${cls}"><span>${title}</span><span>${signed(sg * total)}${showPct ? ` <small>${p(total)}</small>` : ''}</span></div>
-      <ul class="fs-items am-items">${arr.map((x) => `<li data-action="edit-mov" data-id="${x.id}"><span>${fmtShort(x.date)} · ${esc(label(x))}</span><span class="${sg > 0 ? 'pos' : ''}">${signed(sg * (+x.amount || 0))}</span></li>`).join('')}</ul></div>` : '';
+      <ul class="fs-items am-items">${arr.map((x) => `<li data-action="edit-mov" data-id="${x.id}"><span>${fmtShort(x.date)}: ${esc(label(x))}</span><span class="${sg > 0 ? 'pos' : ''}">${signed(sg * (+x.amount || 0))}</span></li>`).join('')}</ul></div>` : '';
   return `<section class="card"><div class="month-nav"><button data-action="am-prev" aria-label="Mes anterior">‹</button><strong>${monthLabel(y, m)}</strong><button data-action="am-next" aria-label="Mes siguiente">›</button></div>
     <div class="stats">
       <div><div class="k">${startsHere ? `Saldo inicial (${fmtShort(a.initialDate)})` : 'Saldo a 1 de mes'}</div><div class="v">${money(startBal)}</div></div>
@@ -1030,7 +1030,7 @@ function metasSection() {
   const used = d.salidas;
   const avail = d.nomina + d.extra + d.before + d.otherIn, cash = avail - used, usedPct = avail > 0 ? used / avail : 0;
   const marker = (on) => (on ? `<i class="mk" style="left:${(dayFrac * 100).toFixed(1)}%"></i>` : '');
-  const label = (m) => (m.type === 'transfer' ? `${m.note || 'Traspaso'} · a ${accName(m.toAccountId)}` : m.note || normCat(m.category));
+  const label = (m) => (m.type === 'transfer' ? `${m.note || 'Traspaso'} (a ${accName(m.toAccountId)})` : m.note || normCat(m.category));
 
   const card = (k) => {
     const meta = d.meta[k], real = d.r[k], rem = meta - real, give = GIVE.includes(k);
@@ -1040,28 +1040,28 @@ function metasSection() {
     else if (rem < -0.005) { st = `te pasas ${money(-rem)}`; cls = 'neg'; }
     else { st = `quedan ${money(rem)}`; cls = current && frac > dayFrac + 0.1 ? 'warn' : 'pos'; }
     const open = metasUI.open.has(k), movs = d.real[k], showAll = metasUI.all.has(k);
-    const extra = give && rem < -0.005 ? ` · +${money(-rem)}` : '';
+    const extra = give && rem < -0.005 ? ` (${money(-rem)} de más)` : '';
     const perDay = k === 'c' && current && rem > 0.005 ? `<span>~${money(rem / daysLeft)}/día hasta la nómina</span>` : '';
-    const list = open ? `<div class="mc-movs">${movs.length ? (showAll ? movs : movs.slice(0, 3)).map((m) => `<div class="mc-mov" data-action="edit-mov" data-id="${m.id}"><span>${fmtShort(m.date)} · ${esc(label(m))}</span><span>${signed(-(+m.amount || 0))}</span></div>`).join('')
+    const list = open ? `<div class="mc-movs">${movs.length ? (showAll ? movs : movs.slice(0, 3)).map((m) => `<div class="mc-mov" data-action="edit-mov" data-id="${m.id}"><span>${fmtShort(m.date)}: ${esc(label(m))}</span><span>${signed(-(+m.amount || 0))}</span></div>`).join('')
       + (!showAll && movs.length > 3 ? `<button class="mc-more" data-action="mc-more" data-k="${k}">+ ${movs.length - 3} ${movs.length - 3 === 1 ? 'movimiento más' : 'movimientos más'}</button>` : '')
       : '<div class="mc-mov muted">Sin movimientos en este periodo.</div>'}</div>` : '';
     return `<div class="mcard${open ? ' open' : ''}">
       <button class="mc-head" data-action="mc-toggle" data-k="${k}" aria-expanded="${open}">
         <span class="mc-top">${metaIcon(k)}<span class="mc-name">${META_GROUPS[k]}</span><span class="mc-st ${cls}">${st}</span></span>
         <span class="mc-bar"><i style="width:${Math.min(100, Math.max(real > 0 ? 2 : 0, frac * 100)).toFixed(1)}%;background:${!give && rem < -0.005 ? 'var(--neg)' : META_STYLE[k].color}"></i>${marker(current && !give)}</span>
-        <span class="mc-sub"><span>${money(real)} de ${money(meta)}${extra}</span>${perDay}</span>
+        <span class="mc-sub"><span>${give ? 'Has puesto' : 'Has gastado'} ${money(real)} de ${money(meta)}${extra}</span>${perDay}</span>
       </button>${list}</div>`;
   };
-  const blocks = META_BLOCKS.map((b) => `<div class="mc-block">${b.title} · ${sumKeys(pc, b.keys)} %</div>${b.keys.map(card).join('')}`).join('');
+  const blocks = META_BLOCKS.map((b) => `<div class="mc-block">${b.title} (${sumKeys(pc, b.keys)} %)</div>${b.keys.map(card).join('')}`).join('');
 
   return `<div class="mt-nav"><button class="mt-arrow" data-action="mt-prev" aria-label="Periodo anterior" ${metasIdx === 0 ? 'disabled' : ''}>‹</button>
-      <div class="mt-when"><strong>${monthLabel(p.labelY, p.labelM)}</strong><small>${fmtShort(p.start)} – ${p.end ? fmtShort(p.end) : 'hoy'}${current ? ` · día ${dayN} de ${total}` : ''}</small></div>
+      <div class="mt-when"><strong>${monthLabel(p.labelY, p.labelM)}</strong><small>${fmtShort(p.start)} – ${p.end ? fmtShort(p.end) : 'hoy'}${current ? ` (día ${dayN} de ${total})` : ''}</small></div>
       <button class="mt-arrow" data-action="mt-next" aria-label="Periodo siguiente" ${metasIdx === periods.length - 1 ? 'disabled' : ''}>›</button></div>
     <section class="mt-head">
       <div class="mt-h1"><span>${current ? 'Te quedan este mes' : `Quedó en la cuenta a ${fmtShort(p.end)}`}</span></div>
       <div class="mt-big"><strong class="${cash < -0.005 ? 'neg' : ''}">${money(cash)}</strong></div>
       <div class="mc-bar big"><i style="width:${Math.min(100, Math.max(0, usedPct * 100)).toFixed(1)}%;background:${usedPct > 1 ? 'var(--neg)' : 'var(--accent)'}"></i>${marker(current)}</div>
-      <div class="mt-h2"><span>Usado ${money(used)} · ${Math.round(usedPct * 100)} %</span>${current ? '<span>| = hoy</span>' : ''}</div>
+      <div class="mt-h2"><span>Usado ${money(used)} (${Math.round(usedPct * 100)} %)</span>${current ? '<span>| = hoy</span>' : ''}</div>
       <div class="mt-src">
         <div><span>Nómina</span><span>${money(d.nomina)}</span></div>
         ${d.extra ? `<div><span>+ Paga extra${ma.metasExtraToInvest ? ' (va entera a Inversión)' : ''}</span><span>${money(d.extra)}</span></div>` : ''}
@@ -1153,20 +1153,32 @@ const ANALISIS = [
   { k: 'metas', title: 'Presupuestos y metas', hue: 'lila' },
   { k: 'pat', title: 'Evolución del patrimonio', hue: 'azul' },
   { k: 'evo', title: 'Evolución de cuentas', hue: 'turquesa' },
+  { k: 'huchas', title: 'Evolución de huchas', hue: 'verde' },
 ];
+const AN_ICON = {
+  metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+  pat: '<path d="M3 20h18"/><path d="M4 16l5-6 4 3 7-8"/><path d="M4 16v4M9 10v10M13 13v7M20 5v15" opacity=".35"/>',
+  evo: '<path d="M3 21h18M5 10h14M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
+  huchas: '<path d="M18 9.5c1.3.6 2 1.6 2 3.5v1h-2l-1 3h-3v-1.5h-4V18H7l-1-3c-1.6-1-2.5-2.6-2.5-4.5C3.5 7.4 6.6 5 10.5 5c2.1 0 4 .7 5.3 1.9L18 6z"/><circle cx="15" cy="10" r=".6" fill="currentColor"/>',
+};
 function viewCuentas() {
   if (!S.accounts.length) return '<div class="card empty"><p>Crea tus cuentas en Inicio para ver aquí su evolución.</p></div>';
-  const icon = (k) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CT_SVG[k]}</svg>`;
   const sec = ANALISIS.find((x) => x.k === nav.sub);
-  // Pantalla inicial: solo los tres botones
-  if (!sec) return `<div class="gcards">${ANALISIS.map((x) => `<button class="acard an-card" style="${colorVars(x.hue, 's').style}" data-action="analisis-open" data-k="${x.k}">${icon(x.k)}<span class="gc-t">${x.title}</span><span class="gc-chev" aria-hidden="true">›</span></button>`).join('')}</div>`;
+  // Pantalla inicial: 4 bloques en cuadrícula con un círculo decorativo en el centro
+  if (!sec) {
+    // Anillo en el sentido de las agujas del reloj desde arriba: arriba-dcha, abajo-dcha, abajo-izda, arriba-izda
+    const ring = [1, 3, 2, 0].map((j) => ANALISIS[j]).map((x, i) => `<circle cx="50" cy="50" r="34" stroke="${RAMPS[x.hue].c[2]}" stroke-dasharray="51.4 213.6" stroke-dashoffset="${(-(1.5 + i * 53.4)).toFixed(1)}"/>`).join('');
+    return `<div class="an-grid">${ANALISIS.map((x, i) => `<button class="an-tile an-${i}" style="${colorVars(x.hue, 's').style}" data-action="analisis-open" data-k="${x.k}"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AN_ICON[x.k]}</svg><span>${x.title}</span></button>`).join('')}
+      <svg class="an-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="an-ring-bg"/><g transform="rotate(-90 50 50)" fill="none" stroke-width="14">${ring}</g></svg></div>`;
+  }
   const ma = metasAccount();
   if (sec.k === 'metas') return metasSection();
-  if (sec.k === 'pat') return `<section class="card"><h2>Patrimonio total · fin de cada mes</h2>${chartPatrimonio()}</section>`;
-  const list = accountsSorted().filter((a) => !isSavingsAcc(a));
-  if (!list.length) return '<div class="card empty"><p>No hay cuentas para mostrar.</p></div>';
+  if (sec.k === 'pat') return `<section class="card"><h2>Patrimonio total a fin de cada mes</h2>${chartPatrimonio()}</section>`;
+  const huchas = sec.k === 'huchas';
+  const list = accountsSorted().filter((a) => (huchas ? a.kind === 'ahorro' : !isSavingsAcc(a) && a.kind !== 'ahorro'));
+  if (!list.length) return `<div class="card empty"><p>No hay ${huchas ? 'huchas' : 'cuentas'} para mostrar.</p></div>`;
   if (!cuentaEvo || !list.some((a) => a.id === cuentaEvo)) cuentaEvo = list[0].id;
-  return `<section class="card"><h2>Evolución de cada cuenta</h2>
+  return `<section class="card"><h2>${huchas ? 'Evolución de cada hucha' : 'Evolución de cada cuenta'}</h2>
     <div class="seg" style="flex-wrap:wrap">${list.map((x) => `<button type="button" class="${x.id === cuentaEvo ? 'on' : ''}" data-action="cuenta-evo" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
     ${chartValueVsContributed('chart-cta', investSeries(new Set([cuentaEvo])), false)}</section>`;
 }
@@ -1230,8 +1242,8 @@ function viewInversiones() {
   const tile = (k, title, val) => `<button class="ctile ${invView === k ? 'on' : ''}" data-action="iv" data-k="${k}">${icon(k)}<span class="ct">${title}</span><span class="cv">${val}</span></button>`;
   if (invView === 'comp') invView = 'mis';
   h += `<div class="ctiles three">${tile('mis', 'Mis inversiones', `${invs.length} ${invs.length === 1 ? 'inversión' : 'inversiones'}`)}${tile('evo', 'Evolución', signed(gain))}${tile('ap', 'Aportaciones', `${money(apMes)} este mes`)}</div>`;
-  if (invView === 'evo') return h + `<section class="card"><h2>Todas juntas · valor y capital aportado</h2>${chartValueVsContributed('chart-inv', investSeries(ids))}</section>`;
-  if (invView === 'ap') return h + `<section class="card"><h2>Aportaciones · cada mes</h2>${chartBars('chart-ap', contribSeries(), [{ key: 'v', label: 'Aportado', cls: 's1' }], 'single',
+  if (invView === 'evo') return h + `<section class="card"><h2>Todas juntas: valor y capital aportado</h2>${chartValueVsContributed('chart-inv', investSeries(ids))}</section>`;
+  if (invView === 'ap') return h + `<section class="card"><h2>Aportaciones de cada mes</h2>${chartBars('chart-ap', contribSeries(), [{ key: 'v', label: 'Aportado', cls: 's1' }], 'single',
     'Dinero aportado a inversiones y depósitos cada mes', (p) => `${esc(p.full)}<br>Aportado: <strong>${money(p.v)}</strong>`)}
     <p class="hint" style="margin:8px 0 0">Dinero que pasa de tus cuentas normales a carteras, fondos, planes y depósitos.</p></section>`;
   if (invView === 'mis') {
@@ -1262,7 +1274,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.24</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas v3.25</p>`;
 }
 
 function recRow(r) {
@@ -1270,7 +1282,7 @@ function recRow(r) {
   const where = r.type === 'transfer' ? `${accName(r.accountId)} → ${accName(r.toAccountId)}` : accName(r.accountId);
   return `<li class="row" data-action="edit-rec" data-id="${r.id}"><div class="row-icon">${T.icon}</div>
     <div class="row-main"><div class="row-title">${esc(r.name)} ${r.finished ? '<span class="badge">terminado</span>' : r.active === false ? '<span class="badge">pausado</span>' : ''}</div>
-    <div class="row-sub">${FREQS[r.frequency] || ''}${r.finished ? '' : ` · próximo ${fmtShort(r.nextDate)}`}${r.endDate && !r.finished ? ` · hasta ${fmtShort(r.endDate)} (quedan ${remainingTimes(r)})` : ''} · ${esc(where)}</div></div>
+    <div class="row-sub">${FREQS[r.frequency] || ''}${r.finished ? '' : `, próximo ${fmtShort(r.nextDate)}`}${r.endDate && !r.finished ? `, hasta ${fmtShort(r.endDate)} (quedan ${remainingTimes(r)})` : ''} (${esc(where)})</div></div>
     <div class="row-amt ${r.type === 'income' ? 'pos' : r.type === 'expense' ? 'neg' : ''}">${money(+r.amount)}</div></li>`;
 }
 
@@ -1769,7 +1781,7 @@ store.onChange((s) => { S = s; if (loggedIn) render(); });
 store.onError((e) => { console.error(e); toast('Error al guardar: ' + (e.code || e.message)); });
 
 function updateOnline() {
-  const el = $('#sync'); el.hidden = navigator.onLine; el.textContent = 'Sin conexión · se sincronizará luego';
+  const el = $('#sync'); el.hidden = navigator.onLine; el.textContent = 'Sin conexión: se sincronizará luego';
 }
 window.addEventListener('online', updateOnline); window.addEventListener('offline', updateOnline);
 
