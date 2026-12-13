@@ -1027,7 +1027,8 @@ function metasSection() {
   const dayN = current ? Math.min(total, daysBetween(p.start, today()) + 1) : total;
   const dayFrac = dayN / total, daysLeft = Math.max(1, total - dayN + 1);
   const GIVE = ['d', 'a', 'i'];
-  const used = d.salidas, usedPct = d.metaTotal > 0 ? used / d.metaTotal : 0;
+  const used = d.salidas;
+  const avail = d.nomina + d.extra + d.before + d.otherIn, cash = avail - used, usedPct = avail > 0 ? used / avail : 0;
   const marker = (on) => (on ? `<i class="mk" style="left:${(dayFrac * 100).toFixed(1)}%"></i>` : '');
   const label = (m) => (m.type === 'transfer' ? `${m.note || 'Traspaso'} · a ${accName(m.toAccountId)}` : m.note || normCat(m.category));
 
@@ -1052,26 +1053,24 @@ function metasSection() {
       </button>${list}</div>`;
   };
   const blocks = META_BLOCKS.map((b) => `<div class="mc-block">${b.title} · ${sumKeys(pc, b.keys)} %</div>${b.keys.map(card).join('')}`).join('');
-  const rest = d.metaTotal - used;
-  const cash = d.rem + d.before + d.otherIn;
 
   return `<div class="mt-nav"><button class="mt-arrow" data-action="mt-prev" aria-label="Periodo anterior" ${metasIdx === 0 ? 'disabled' : ''}>‹</button>
       <div class="mt-when"><strong>${monthLabel(p.labelY, p.labelM)}</strong><small>${fmtShort(p.start)} – ${p.end ? fmtShort(p.end) : 'hoy'}${current ? ` · día ${dayN} de ${total}` : ''}</small></div>
       <button class="mt-arrow" data-action="mt-next" aria-label="Periodo siguiente" ${metasIdx === periods.length - 1 ? 'disabled' : ''}>›</button></div>
     <section class="mt-head">
-      <div class="mt-h1"><span>Nómina · ${esc(ma.name)}</span><span>${money(d.base)}</span></div>
-      ${d.extra ? `<div class="mt-h1"><span>Incluye paga extra${ma.metasExtraToInvest ? ' (va entera a Inversión)' : ''}</span><span>${money(d.extra)}</span></div>` : ''}
-      <div class="mt-big"><strong>${money(used)}</strong><span>usados · ${Math.round(usedPct * 100)} %</span></div>
-      <div class="mc-bar big"><i style="width:${Math.min(100, usedPct * 100).toFixed(1)}%;background:${usedPct > 1 ? 'var(--neg)' : 'var(--accent)'}"></i>${marker(current)}</div>
-      <div class="mt-h2"><span class="${rest < -0.005 ? 'neg' : ''}">${rest >= -0.005 ? `${current ? 'Quedan' : 'Sobraron'} ${money(rest)} de la nómina` : `${current ? 'Te pasas' : 'Faltaron'} ${money(-rest)}`}</span>${current ? '<span>| = hoy</span>' : ''}</div>
+      <div class="mt-h1"><span>${current ? 'Te quedan este mes' : `Quedó en la cuenta a ${fmtShort(p.end)}`}</span></div>
+      <div class="mt-big"><strong class="${cash < -0.005 ? 'neg' : ''}">${money(cash)}</strong></div>
+      <div class="mc-bar big"><i style="width:${Math.min(100, Math.max(0, usedPct * 100)).toFixed(1)}%;background:${usedPct > 1 ? 'var(--neg)' : 'var(--accent)'}"></i>${marker(current)}</div>
+      <div class="mt-h2"><span>Usado ${money(used)} · ${Math.round(usedPct * 100)} %</span>${current ? '<span>| = hoy</span>' : ''}</div>
+      <div class="mt-src">
+        <div><span>Nómina</span><span>${money(d.nomina)}</span></div>
+        ${d.extra ? `<div><span>+ Paga extra${ma.metasExtraToInvest ? ' (va entera a Inversión)' : ''}</span><span>${money(d.extra)}</span></div>` : ''}
+        <div><span>+ Remanentes de meses anteriores</span><span>${money(d.before)}</span></div>
+        ${d.otherIn ? `<div><span>+ Otras entradas</span><span>${money(d.otherIn)}</span></div>` : ''}
+        <div class="tot"><span>= Dinero del mes</span><span>${money(avail)}</span></div>
+      </div>
     </section>
     ${blocks}
-    <button class="mt-cash" data-action="mt-cash" aria-expanded="${metasUI.cash}"><span>En la cuenta ${current ? 'hoy' : `a ${fmtShort(p.end)}`}</span><span><strong>${money(cash)}</strong> ${metasUI.cash ? '▴' : '▾'}</span></button>
-    ${metasUI.cash ? `<div class="mt-sum">
-      <div><span>Ahorro</span><span>${signed(d.rem)}</span></div>
-      <div><span>+ Remanentes</span><span>${money(d.before)}</span></div>
-      ${d.otherIn ? `<div><span>+ Otras entradas del periodo <small class="muted">(no cuentan en las metas)</small></span><span>${money(d.otherIn)}</span></div>` : ''}
-      <div class="mt-sum-total"><span>= Dinero en Cuenta</span><span>${money(cash)}</span></div></div>` : ''}
     <div class="mt-actions">${periods.length > 1 ? `<button class="btn secondary" data-action="mt-hist" aria-expanded="${metasUI.hist}">Histórico</button>` : ''}<button class="btn secondary" data-action="mt-config">Configurar metas</button></div>
     ${metasUI.hist && periods.length > 1 ? `<section class="card" style="margin-top:12px"><h2>Histórico de remanentes</h2>${sobranteSection()}</section>` : ''}`;
 }
@@ -1263,7 +1262,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.21</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.22</p>`;
 }
 
 function recRow(r) {
@@ -1691,7 +1690,6 @@ document.addEventListener('click', async (e) => {
     case 'mt-next': metasIdx = (metasIdx ?? 0) + 1; render(); break;
     case 'mc-toggle': { const k = el.dataset.k; if (metasUI.open.has(k)) metasUI.open.delete(k); else metasUI.open.add(k); render(); break; }
     case 'mc-more': metasUI.all.add(el.dataset.k); render(); break;
-    case 'mt-cash': metasUI.cash = !metasUI.cash; render(); break;
     case 'mt-hist': metasUI.hist = !metasUI.hist; render(); break;
     case 'mt-config': openMetasConfig(); break;
     case 'cuenta-evo': cuentaEvo = id; render(); break;

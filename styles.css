@@ -448,3 +448,10 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .mt-cash { width: 100%; display: flex; justify-content: space-between; align-items: center; border: 0; font: inherit; color: inherit; background: var(--hero2); border-radius: var(--radius); padding: 12px 14px; margin-top: 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .mt-actions { display: flex; gap: 8px; margin-top: 12px; }
 .mt-actions .btn { flex: 1; }
+.mt-big strong.neg { color: var(--neg); }
+.mt-src { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mt-src > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.mt-src > div > span:first-child { color: var(--muted); }
+.mt-src .tot { font-weight: 700; }
+.mt-src .tot > span:first-child { color: var(--text); }
+.mt-h2 { margin-top: 2px; }
