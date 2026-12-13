@@ -206,7 +206,8 @@ function render() {
   $$('#tabbar [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
   if (!store.isReady()) { view.innerHTML = '<div class="loading">Cargando…</div>'; return; }
   let title = 'Mis Finanzas', back = false, html = '';
-  if (nav.tab === 'home') html = viewHome();
+  if (nav.tab === 'home' && nav.group) { const g = HOME_GROUPS.find((x) => x.key === nav.group); if (!g) { nav = { tab: 'home' }; return render(); } title = g.title; back = true; html = viewGroup(g); }
+  else if (nav.tab === 'home') html = viewHome();
   else if (nav.tab === 'accounts' && nav.accountId) { const a = acc(nav.accountId); if (!a) { nav = { tab: 'home' }; return render(); } title = a.name; back = true; html = withChartWidth(wideCharts() ? 680 : 340, () => viewAccount(a)); }
   else if (nav.tab === 'accounts' || (nav.tab === 'more' && nav.sub === 'accounts')) { nav = { tab: 'more', sub: 'accounts' }; title = 'Todas las cuentas'; back = true; html = viewAccounts(); }
   else if (nav.tab === 'cuentas') { title = 'Análisis de datos'; html = withChartWidth(wideCharts() ? 680 : 340, viewCuentas); }
@@ -236,7 +237,7 @@ const kindIcon = (k) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="n
 const prefGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 const prefSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 let hideAmounts = prefGet('mf-hide-amounts', false);
-let homeOpen = prefGet('mf-home-open', []);
+let heroSplit = prefGet('mf-hero-split', false);
 const hm = (v) => (hideAmounts ? '•••• €' : money(v));
 const HOME_GROUPS = [
   { key: 'cuentas', title: 'Cuentas', kinds: ['corriente', 'efectivo', 'otro'] },
@@ -245,7 +246,7 @@ const HOME_GROUPS = [
   { key: 'pensiones', title: 'Planes de pensiones', kinds: ['pension'] },
   { key: 'inversiones', title: 'Inversiones', kinds: ['inversion', 'robo'] },
 ];
-const EYE_SVG = { on: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', off: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>' };
+const GROUP_ADD_LABEL = { cuentas: 'Nuevo movimiento', huchas: 'Nueva aportación', depositos: 'Nuevo depósito', pensiones: 'Nueva aportación', inversiones: 'Nueva aportación' };
 
 function accountTile(a, b, flag) {
   let sub = a.available ? 'Disponible' : 'Inmovilizado';
@@ -255,6 +256,13 @@ function accountTile(a, b, flag) {
     ${flag ? `<span class="tflag">${esc(flag)}</span>` : ''}${kindIcon(a.kind)}<span class="tn">${esc(a.name)}</span><span class="tv">${hm(b.balance)}</span><span class="ts">${sub}</span></button>`;
 }
 
+function homeFlags(bal) {
+  // Solo avisos de vencimiento de depósitos (sin "Toca valorar")
+  const flags = {};
+  for (const { a, days } of depositAlerts(bal)) flags[a.id] = days < 0 ? 'Vencido' : days === 0 ? 'Vence hoy' : `Vence en ${days} días`;
+  return flags;
+}
+
 function viewHome() {
   if (!S.accounts.length) {
     return `<div class="card empty"><div class="big-emoji">👋</div>
@@ -262,16 +270,19 @@ function viewHome() {
       <button class="btn" data-action="new-account">Crear mi primera cuenta</button></div>`;
   }
   const bal = computeBalances(), t = totals(bal);
-  const pend = pendingRecurring(), alerts = depositAlerts(bal), reminders = valueReminders(), pensions = pensionAlerts();
+  const pend = pendingRecurring();
 
-  let h = `<section class="card hero">
-    <div class="label hero-top">Patrimonio total
-      <button class="eye" data-action="toggle-hide" aria-pressed="${hideAmounts}" title="${hideAmounts ? 'Mostrar cifras' : 'Ocultar cifras'}" aria-label="${hideAmounts ? 'Mostrar cifras' : 'Ocultar cifras'}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${hideAmounts ? EYE_SVG.off : EYE_SVG.on}</svg></button></div>
-    <div class="big">${hm(t.total)}</div>
-    <div class="split">
+  let h = `<section class="hero2">
+    <div class="h2-top">
+      <div><div class="label">Patrimonio total</div>
+        <div class="h2-big"><span class="big">${hm(t.total)}</span>
+        <button class="h2-more" data-action="toggle-split" aria-expanded="${heroSplit}" aria-label="${heroSplit ? 'Ocultar desglose' : 'Ver disponible e inmovilizado'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${heroSplit ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button></div></div>
+      <label class="switch"><span>Ocultar</span><input type="checkbox" data-action="toggle-hide" ${hideAmounts ? 'checked' : ''}><i aria-hidden="true"></i></label>
+    </div>
+    ${heroSplit ? `<div class="split">
       <div><div class="k">Disponible</div><div class="v">${hm(t.avail)}</div></div>
       <div><div class="k">Inmovilizado</div><div class="v">${hm(t.locked)}</div></div>
-    </div></section>`;
+    </div>` : ''}</section>`;
 
   if (pend.length) {
     h += `<section class="card"><h2>Pendientes de confirmar (${pend.length})</h2>
@@ -286,25 +297,31 @@ function viewHome() {
       <div class="btn-row" style="margin-top:8px"><button class="link" data-action="rec-skip-all">Saltar todos</button></div></section>`;
   }
 
-  // Los avisos se muestran como etiqueta pequeña en el recuadro de cada cuenta
-  const flags = {};
-  for (const { a, days } of alerts) flags[a.id] = days < 0 ? 'Vencido' : days === 0 ? 'Vence hoy' : `Vence en ${days} días`;
-  for (const { a } of reminders) flags[a.id] = 'Toca valorar';
-  // Cuentas agrupadas: Cuentas, Huchas, Depósitos, Planes de pensiones e Inversiones (plegables)
-  const list = accountsSorted();
-  h += HOME_GROUPS.map((g) => {
+  // Una tarjeta por grupo (abre su página) con un "+" para apuntar rápido
+  const flags = homeFlags(bal), list = accountsSorted();
+  h += '<div class="gcards">' + HOME_GROUPS.map((g) => {
     const accs = list.filter((a) => g.kinds.includes(a.kind));
     if (!accs.length) return '';
-    const open = homeOpen.includes(g.key), total = accs.reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0);
-    const nFlags = accs.filter((a) => flags[a.id]).length;
-    return `<section class="hgroup k-${g.kinds[0]}${open ? ' open' : ''}">
-      <button class="hg-head" data-action="home-group" data-g="${g.key}" aria-expanded="${open}">
-        ${kindIcon(g.kinds[0])}<span class="hg-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${nFlags ? ` · <b>${nFlags} ${nFlags === 1 ? 'aviso' : 'avisos'}</b>` : ''}</small></span>
-        <span class="hg-v">${hm(total)}</span><span class="hg-chev" aria-hidden="true">›</span></button>
-      ${open ? `<div class="tiles">${accs.map((a) => accountTile(a, bal[a.id], flags[a.id])).join('')}</div>` : ''}</section>`;
-  }).join('');
+    const total = accs.reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0);
+    const fl = accs.map((a) => flags[a.id]).filter(Boolean);
+    return `<div class="gcard-row k-${g.kinds[0]}">
+      <button class="gcard" data-action="open-group" data-g="${g.key}">${kindIcon(g.kinds[0])}
+        <span class="gc-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${fl.length ? ` · ${esc(fl.length === 1 ? fl[0].toLowerCase() : `${fl.length} avisos`)}` : ''}</small></span>
+        <span class="gc-v">${hm(total)}</span><span class="gc-chev" aria-hidden="true">›</span></button>
+      <button class="gplus" data-action="group-add" data-g="${g.key}" aria-label="${GROUP_ADD_LABEL[g.key]}" title="${GROUP_ADD_LABEL[g.key]}">+</button></div>`;
+  }).join('') + '</div>';
   h += `<div class="add-row"><button class="btn secondary" data-action="new-account">+ Nueva cuenta</button></div>`;
   return h;
+}
+
+/** Página de un grupo de Inicio: total del grupo y sus cuentas. */
+function viewGroup(g) {
+  const bal = computeBalances(), flags = homeFlags(bal);
+  const accs = accountsSorted().filter((a) => g.kinds.includes(a.kind));
+  const total = accs.reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0);
+  return `<section class="hero2 gpage-head k-${g.kinds[0]}"><div class="label">${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}</div><div class="big">${hm(total)}</div></section>
+    ${accs.length ? `<div class="tiles">${accs.map((a) => accountTile(a, bal[a.id], flags[a.id])).join('')}</div>` : '<div class="card empty">No hay cuentas en este grupo.</div>'}
+    <div class="add-row"><button class="btn" data-action="group-add" data-g="${g.key}">${GROUP_ADD_LABEL[g.key]}</button></div>`;
 }
 
 function movRow(m, ctxAccountId = null) {
@@ -1121,7 +1138,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.16</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.17</p>`;
 }
 
 function recRow(r) {
@@ -1248,9 +1265,9 @@ function openMovementForm({ movement = null, preset = {}, fromRecurring = null }
 }
 
 // ─── Cuenta ───
-function openAccountForm(a = null) {
+function openAccountForm(a = null, preset = {}) {
   const editing = !!a;
-  const x = a || { kind: 'corriente', available: true, initialDate: today() };
+  const x = a || { kind: 'corriente', available: true, initialDate: today(), ...preset };
   const hasMovs = editing && S.movements.some((m) => m.accountId === a.id || m.toAccountId === a.id);
   const body = `<form id="f-acc" autocomplete="off">
     <label><span>Nombre</span><input name="name" value="${esc(x.name || '')}" placeholder="Ej. Nómina BBVA, Depósito 12m…" required></label>
@@ -1510,7 +1527,17 @@ document.addEventListener('click', async (e) => {
     case 'am-next': accMonth = accMonth.m === 11 ? { y: accMonth.y + 1, m: 0 } : { y: accMonth.y, m: accMonth.m + 1 }; render(); break;
     case 'acc-tab': accTab = el.dataset.k; render(); break;
     case 'toggle-hide': hideAmounts = !hideAmounts; prefSet('mf-hide-amounts', hideAmounts); render(); break;
-    case 'home-group': { const g = el.dataset.g; homeOpen = homeOpen.includes(g) ? homeOpen.filter((x) => x !== g) : [...homeOpen, g]; prefSet('mf-home-open', homeOpen); render(); break; }
+    case 'toggle-split': heroSplit = !heroSplit; prefSet('mf-hero-split', heroSplit); render(); break;
+    case 'open-group': nav = { tab: 'home', group: el.dataset.g }; render(); window.scrollTo(0, 0); break;
+    case 'group-add': {
+      const g = HOME_GROUPS.find((x) => x.key === el.dataset.g); if (!g) break;
+      if (g.key === 'cuentas') { openMovementForm({ preset: {} }); break; }
+      if (g.key === 'depositos') { openAccountForm(null, { kind: 'deposito', available: false }); break; }
+      const dest = accountsSorted().find((a) => g.kinds.includes(a.kind));
+      const from = metasAccount() || accountsSorted().find((a) => a.kind === 'corriente');
+      openMovementForm({ preset: { type: 'transfer', toAccountId: dest?.id, accountId: from?.id, note: g.key === 'pensiones' ? 'Aportación plan de pensiones' : 'Aportación' } });
+      break;
+    }
     case 'iv': invView = el.dataset.k; render(); break;
     case 'cv': cuentasView = el.dataset.k; render(); break;
     case 'mt-prev': metasIdx = Math.max(0, (metasIdx ?? 0) - 1); render(); break;
