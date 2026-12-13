@@ -468,3 +468,40 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .an-ring-bg { fill: var(--bg); }
 @media (prefers-color-scheme: dark) { .an-tile { background: var(--cbd); color: var(--cfd); } }
 @media (min-width: 700px) { .an-grid { max-width: 620px; margin: 0 auto; } .an-ring { width: 120px; height: 120px; } .an-tile span { font-size: 18px; } }
+
+/* Evolución: selector de cuentas con el estilo de los bloques de Análisis */
+.sel-grid { display: grid; grid-template-columns: repeat(min(var(--n), 2), minmax(0, 1fr)); gap: 10px; max-width: 380px; margin: 0 auto 14px; }
+@media (min-width: 700px) { .sel-grid { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); max-width: calc(var(--n) * 190px); } }
+.sel-tile { border: 2.5px solid transparent; font: inherit; cursor: pointer; border-radius: 16px; padding: 12px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; background: var(--cb); color: var(--cf); text-align: left; }
+.sel-tile.on { border-color: var(--sel); }
+.sel-tile .st-t { display: flex; flex-direction: column; min-width: 0; }
+.sel-tile b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-tile small { color: var(--cs); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 699px) { .sel-1, .sel-3 { align-items: flex-end; text-align: right; } .sel-2, .sel-3 { flex-direction: column-reverse; } }
+@media (prefers-color-scheme: dark) { .sel-tile { background: var(--cbd); color: var(--cfd); } .sel-tile small { color: var(--csd); } }
+.range-seg { justify-content: center; margin: 0 auto 12px; width: max-content; max-width: 100%; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.kpi { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12px; color: var(--muted); }
+.kpi strong { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi strong.pos { color: var(--pos); } .kpi strong.neg { color: var(--neg); }
+.kpi small { font-size: 11.5px; color: var(--muted); }
+.kpi small .pos { color: var(--pos); } .kpi small .neg { color: var(--neg); }
+/* Colores de las series nuevas */
+.chart .bar.c-in, .legend i.sw.c-in { fill: #639922; background: #639922; }
+.chart .bar.c-out, .legend i.sw.c-out { fill: #E24B4A; background: #E24B4A; }
+.chart .bar.c-h, .legend i.sw.c-h { fill: #EF9F27; background: #EF9F27; }
+.chart .bar.c-c, .legend i.sw.c-c { fill: #E24B4A; background: #E24B4A; }
+.chart .bar.c-d, .legend i.sw.c-d { fill: #7F77DD; background: #7F77DD; }
+.chart .bar.c-t, .legend i.sw.c-t { fill: #378ADD; background: #378ADD; }
+.chart .bar.g-cuentas, .legend i.sw.g-cuentas { fill: #378ADD; background: #378ADD; }
+.chart .bar.g-huchas, .legend i.sw.g-huchas { fill: #639922; background: #639922; }
+.chart .bar.g-depositos, .legend i.sw.g-depositos { fill: #BA7517; background: #BA7517; }
+.chart .bar.g-pensiones, .legend i.sw.g-pensiones { fill: #D4537E; background: #D4537E; }
+.chart .bar.g-inversiones, .legend i.sw.g-inversiones { fill: #1D9E75; background: #1D9E75; }
+.legend { flex-wrap: wrap; }
+.sel-tile { min-width: 0; overflow: hidden; }
+.sel-tile .st-t { width: 100%; }
+.sel-tile b { display: block; }
+.kpi strong { white-space: normal; overflow: visible; }
+@media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis .kpi:first-child { grid-column: 1 / -1; } }

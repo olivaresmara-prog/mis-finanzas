@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube este número cuando publiques cambios para forzar la actualización.
-const CACHE = 'mis-finanzas-v46';
+const CACHE = 'mis-finanzas-v47';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './store.js', './firebase-config.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

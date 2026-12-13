@@ -740,6 +740,7 @@ function barPath(x, w, yBase, yTop, round) {
 function chartBars(id, pts, series, mode, aria, tipFmt) {
   if (!pts.length) return '<div class="empty">Aún no hay datos.</div>';
   const tot = (p) => (mode === 'stack' ? series.reduce((s, se) => s + Math.max(0, p[se.key]), 0) : Math.max(...series.map((se) => p[se.key])));
+  if (!pts.some((p) => tot(p) > 0)) return '<div class="empty">Sin movimientos en este periodo.</div>';
   const top = niceCeil(Math.max(...pts.map(tot), 0)) || 1;
   const yS = (v) => PT + (CH - PT - PB) * (1 - v / top);
   const n = pts.length, slot = (CW - PL) / n;
@@ -808,6 +809,65 @@ function chartValueVsContributed(id, pts, showC = true) {
   const legend = showC ? '<div class="legend"><span><i class="lg-v"></i>Valor</span><span><i class="lg-c"></i>Capital aportado</span></div>' : '';
   const table = `<details><summary>Ver como tabla</summary><table class="data"><tr><td></td><td>${showC ? 'Valor' : 'Saldo'}</td>${showC ? '<td>Aportado</td>' : ''}</tr>${pts.map((p) => `<tr><td>${esc(p.full)}</td><td>${money(p.v)}</td>${showC ? `<td>${money(p.c)}</td>` : ''}</tr>`).join('')}</table></details>`;
   return `${legend}<div class="chart" data-chart="${id}">${svg}<div class="tip" hidden></div></div>${table}`;
+}
+
+/** Área rellena de un color (saldo a fin de mes). pts: [{label, full, v}] */
+function chartArea(id, pts, color, aria, tipFmt) {
+  if (pts.length < 2) return '<div class="empty">El gráfico aparecerá cuando haya al menos dos meses de datos.</div>';
+  const maxV = Math.max(...pts.map((p) => p.v), 0), minV = Math.min(...pts.map((p) => p.v), 0);
+  const top = niceCeil(maxV) || 1, bottom = minV < 0 ? -niceCeil(-minV) : 0;
+  const yS = (v) => PT + (CH - PT - PB) * (1 - (v - bottom) / ((top - bottom) || 1));
+  const n = pts.length, xS = (i) => PL + 6 + ((CW - PL - 12) * i) / (n - 1);
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${xS(i).toFixed(1)},${yS(p.v).toFixed(1)}`).join(' ');
+  let svg = `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(aria)}">`;
+  for (const tv of [...new Set([bottom, (top + bottom) / 2, top])]) svg += `<line class="grid" x1="${PL}" x2="${CW}" y1="${yS(tv)}" y2="${yS(tv)}"/><text class="axis" x="${PL - 6}" y="${yS(tv) + 4}" text-anchor="end">${shortNum(tv)}</text>`;
+  svg += `<path d="${line} L${xS(n - 1).toFixed(1)},${yS(Math.max(0, bottom)).toFixed(1)} L${xS(0).toFixed(1)},${yS(Math.max(0, bottom)).toFixed(1)} Z" fill="${color}" opacity=".16"/>`;
+  svg += `<line class="xh" x1="0" x2="0" y1="${PT}" y2="${CH - PB}" visibility="hidden"/>`;
+  svg += `<path d="${line}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  svg += `<circle cx="${xS(n - 1)}" cy="${yS(pts[n - 1].v)}" r="4.5" fill="${color}" stroke="var(--card)" stroke-width="2"/>`;
+  svg += `<circle class="dot hov" cx="0" cy="0" r="4.5" visibility="hidden" style="fill:${color}"/>`;
+  const every = Math.ceil(n / 6);
+  pts.forEach((p, i) => {
+    const w = (CW - PL) / n;
+    svg += `<rect class="hit" data-i="${i}" data-x="${xS(i)}" data-y="${yS(p.v)}" x="${xS(i) - w / 2}" y="${PT}" width="${w}" height="${CH - PT - PB}"/>`;
+    if ((n - 1 - i) % every === 0) svg += `<text class="axis" x="${xS(i)}" y="${CH - 6}" text-anchor="middle">${esc(p.label)}</text>`;
+  });
+  svg += '</svg>';
+  CHARTS[id] = { type: 'line', w: CW, pts, tip: tipFmt || ((p) => `${esc(p.full)}<br><strong>${money(p.v)}</strong>`) };
+  const table = `<details><summary>Ver como tabla</summary><table class="data">${pts.map((p) => `<tr><td>${esc(p.full)}</td><td>${money(p.v)}</td></tr>`).join('')}</table></details>`;
+  return `<div class="chart" data-chart="${id}">${svg}<div class="tip" hidden></div></div>${table}`;
+}
+
+/** Meses del periodo elegido (6, 12 o todos desde la fecha indicada, máx. 36). */
+let evoRange = '12';
+function rangeMonths(firstISO) {
+  const now = new Date();
+  let n = evoRange === '6' ? 6 : evoRange === '12' ? 12 : 36;
+  if (evoRange === 'all' && firstISO) { const f = parseISO(firstISO); n = Math.min(36, (now.getFullYear() - f.getFullYear()) * 12 + now.getMonth() - f.getMonth() + 1); }
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1), y = d.getFullYear(), m = d.getMonth();
+    out.push({ y, m, start: toISO(new Date(y, m, 1)), end: i === 0 ? today() : endOfMonth(y, m), label: d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', ''), full: monthLabel(y, m) });
+  }
+  return out;
+}
+const rangeSeg = () => `<div class="seg range-seg">${[['6', '6 meses'], ['12', '1 año'], ['all', 'Todo']].map(([k, l]) => `<button type="button" class="${evoRange === k ? 'on' : ''}" data-action="evo-range" data-k="${k}">${l}</button>`).join('')}</div>`;
+
+/** Serie mensual de una cuenta: saldo, entradas, salidas y salidas por grupo. */
+function accountMonthly(a) {
+  const months = rangeMonths(a.initialDate).filter((mo) => !a.initialDate || mo.end >= a.initialDate.slice(0, 8) + '01');
+  return months.map((mo) => {
+    const bal = computeBalances(mo.end)[a.id]?.balance || 0;
+    let inn = 0, h = 0, c = 0, d = 0, t = 0;
+    for (const m of S.movements) {
+      if (m.date < mo.start || m.date > mo.end) continue;
+      const amt = +m.amount || 0;
+      if (m.type === 'expense' && m.accountId === a.id && applies(a.id, m.date)) { const g = catGroup(m.category); if (g === 'h') h += amt; else if (g === 'd') d += amt; else c += amt; }
+      else if (m.type === 'transfer' && m.accountId === a.id && applies(a.id, m.date)) t += amt;
+      else if (((m.type === 'income' || m.type === 'yield') && m.accountId === a.id) || (m.type === 'transfer' && m.toAccountId === a.id)) { if (applies(a.id, m.date)) inn += amt; }
+    }
+    return { label: mo.label, full: mo.full, v: round2(bal), inn: round2(inn), out: round2(h + c + d + t), h: round2(h), c: round2(c), d: round2(d), t: round2(t) };
+  });
 }
 
 function bindCharts() {
@@ -1171,16 +1231,59 @@ function viewCuentas() {
     return `<div class="an-grid">${ANALISIS.map((x, i) => `<button class="an-tile an-${i}" style="${colorVars(x.hue, 's').style}" data-action="analisis-open" data-k="${x.k}"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AN_ICON[x.k]}</svg><span>${x.title}</span></button>`).join('')}
       <svg class="an-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="an-ring-bg"/><g transform="rotate(-90 50 50)" fill="none" stroke-width="14">${ring}</g></svg></div>`;
   }
-  const ma = metasAccount();
   if (sec.k === 'metas') return metasSection();
-  if (sec.k === 'pat') return `<section class="card"><h2>Patrimonio total a fin de cada mes</h2>${chartPatrimonio()}</section>`;
-  const huchas = sec.k === 'huchas';
+  if (sec.k === 'pat') return viewEvoPatrimonio();
+  return viewEvoCuentas(sec.k === 'huchas');
+}
+
+const kpi = (label, value, sub = '', cls = '') => `<div class="kpi"><span>${label}</span><strong class="${cls}">${value}</strong>${sub ? `<small>${sub}</small>` : ''}</div>`;
+const chg = (v) => `<span class="${v >= 0 ? 'pos' : 'neg'}">${signed(v)}</span>`;
+const RANGE_TXT = () => ({ '6': 'en 6 meses', '12': 'en el año', all: 'desde el inicio' })[evoRange];
+
+/** Evolución de cuentas corrientes o de huchas: selector, cifras y gráficos. */
+function viewEvoCuentas(huchas) {
   const list = accountsSorted().filter((a) => (huchas ? a.kind === 'ahorro' : !isSavingsAcc(a) && a.kind !== 'ahorro'));
   if (!list.length) return `<div class="card empty"><p>No hay ${huchas ? 'huchas' : 'cuentas'} para mostrar.</p></div>`;
   if (!cuentaEvo || !list.some((a) => a.id === cuentaEvo)) cuentaEvo = list[0].id;
-  return `<section class="card"><h2>${huchas ? 'Evolución de cada hucha' : 'Evolución de cada cuenta'}</h2>
-    <div class="seg" style="flex-wrap:wrap">${list.map((x) => `<button type="button" class="${x.id === cuentaEvo ? 'on' : ''}" data-action="cuenta-evo" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-    ${chartValueVsContributed('chart-cta', investSeries(new Set([cuentaEvo])), false)}</section>`;
+  const bal = computeBalances(), secHue = huchas ? 'verde' : 'turquesa';
+  const hueOf = (a) => (a.color && RAMPS[a.color] ? a.color : secHue);
+  const tiles = list.map((a, i) => {
+    const hue = hueOf(a), cv = colorVars(hue, 's');
+    return `<button class="sel-tile sel-${i % 4}${a.id === cuentaEvo ? ' on' : ''}" style="${cv.style};--sel:${RAMPS[hue].c[3]}" data-action="cuenta-evo" data-id="${a.id}" aria-pressed="${a.id === cuentaEvo}">${kindIcon(a.kind)}<span class="st-t"><b>${esc(a.name)}</b><small>${hm(bal[a.id]?.balance || 0)}</small></span></button>`;
+  }).join('');
+  const a = acc(cuentaEvo), color = RAMPS[hueOf(a)].c[3];
+  const pts = accountMonthly(a), last = pts[pts.length - 1] || { v: 0, inn: 0, out: 0 };
+  const delta = pts.length ? last.v - (pts.length > 1 ? pts[0].v : 0) : 0;
+  let h = `<div class="sel-grid" style="--n:${Math.min(list.length, 4)}">${tiles}</div>${rangeSeg()}
+    <div class="kpis">${kpi('Saldo hoy', hm(last.v), pts.length > 1 ? `${chg(delta)} ${RANGE_TXT()}` : '')}${kpi(huchas ? 'Aportado este mes' : 'Entradas este mes', hm(last.inn), '', 'pos')}${kpi(huchas ? 'Sacado este mes' : 'Salidas este mes', hm(-last.out ? -last.out : 0), '', last.out ? 'neg' : '')}</div>
+    <section class="card"><h2>Saldo a fin de mes</h2>${chartArea('chart-saldo', pts, color, `Saldo de ${a.name} a fin de cada mes`)}</section>`;
+  if (huchas) {
+    h += `<section class="card"><h2>Aportaciones de cada mes</h2>${chartBars('chart-ins', pts, [{ key: 'inn', label: 'Aportado', cls: 'c-in' }], 'stack', 'Aportaciones de cada mes',
+      (p) => `${esc(p.full)}<br>Aportado: <strong>${money(p.inn)}</strong>${p.out ? `<br>Sacado: ${money(p.out)}` : ''}`)}</section>`;
+  } else {
+    h += `<section class="card"><h2>Entradas y salidas por mes</h2>${chartBars('chart-io', pts, [{ key: 'inn', label: 'Entradas', cls: 'c-in' }, { key: 'out', label: 'Salidas', cls: 'c-out' }], 'group', 'Entradas y salidas de cada mes',
+      (p) => `${esc(p.full)}<br>Entradas: <strong>${money(p.inn)}</strong><br>Salidas: <strong>${money(p.out)}</strong><br>Diferencia: ${signed(p.inn - p.out)}`)}</section>
+    <section class="card"><h2>En qué sale el dinero cada mes</h2>${chartBars('chart-cat', pts, [{ key: 'h', label: 'Hogar', cls: 'c-h' }, { key: 'c', label: 'Ocio', cls: 'c-c' }, { key: 'd', label: 'Donaciones', cls: 'c-d' }, { key: 't', label: 'Traspasos', cls: 'c-t' }], 'stack', 'Salidas de cada mes por categoría',
+      (p) => `${esc(p.full)}<br>Hogar: ${money(p.h)}<br>Ocio: ${money(p.c)}<br>Donaciones: ${money(p.d)}<br>Traspasos: ${money(p.t)}<br>Total: <strong>${money(p.out)}</strong>`)}</section>`;
+  }
+  return h;
+}
+
+/** Evolución del patrimonio: cifras, área del total y reparto por grupos de cada mes. */
+function viewEvoPatrimonio() {
+  const first = S.accounts.reduce((min, a) => (a.initialDate && a.initialDate < min ? a.initialDate : min), today());
+  const months = rangeMonths(first).filter((mo) => mo.end >= first.slice(0, 8) + '01');
+  const pts = months.map((mo) => {
+    const bal = computeBalances(mo.end), p = { label: mo.label, full: mo.full, v: 0 };
+    for (const g of HOME_GROUPS) { p[g.key] = round2(S.accounts.filter((a) => !a.archived && g.kinds.includes(a.kind)).reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0)); p.v += p[g.key]; }
+    p.v = round2(p.v); return p;
+  });
+  const last = pts[pts.length - 1] || { v: 0 }, prev = pts.length > 1 ? pts[pts.length - 2].v : last.v, firstV = pts.length > 1 ? pts[0].v : last.v;
+  return `${rangeSeg()}
+    <div class="kpis">${kpi('Patrimonio hoy', hm(last.v))}${kpi('Este mes', hideAmounts ? '•••• €' : chg(last.v - prev))}${kpi(RANGE_TXT()[0].toUpperCase() + RANGE_TXT().slice(1), hideAmounts ? '•••• €' : chg(last.v - firstV))}</div>
+    <section class="card"><h2>Patrimonio a fin de mes</h2>${chartArea('chart-pat', pts, '#378ADD', 'Patrimonio total a fin de cada mes')}</section>
+    <section class="card"><h2>Reparto por grupos cada mes</h2>${chartBars('chart-pgr', pts, HOME_GROUPS.map((g) => ({ key: g.key, label: g.title, cls: `g-${g.key}` })), 'stack', 'Patrimonio de cada mes repartido por grupos',
+      (p) => `${esc(p.full)}<br>${HOME_GROUPS.filter((g) => p[g.key]).map((g) => `${g.title}: ${money(p[g.key])}`).join('<br>')}<br>Total: <strong>${money(p.v)}</strong>`)}</section>`;
 }
 
 // ─── Pestaña Inversiones ───
@@ -1274,7 +1377,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas v3.25</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas v3.26</p>`;
 }
 
 function recRow(r) {
@@ -1705,6 +1808,7 @@ document.addEventListener('click', async (e) => {
     case 'mt-hist': metasUI.hist = !metasUI.hist; render(); break;
     case 'mt-config': openMetasConfig(); break;
     case 'cuenta-evo': cuentaEvo = id; render(); break;
+    case 'evo-range': evoRange = el.dataset.k; render(); break;
     case 'show-all-acc': nav = { ...nav, showAll: true }; render(); break;
     case 'fs-open': { const d = new Date(); flowSheet = { k: el.dataset.k, y: d.getFullYear(), m: d.getMonth() }; openFlowSheet(); break; }
     case 'fs-prev': flowSheet = flowSheet.m === 0 ? { ...flowSheet, y: flowSheet.y - 1, m: 11 } : { ...flowSheet, m: flowSheet.m - 1 }; openFlowSheet(); break;
