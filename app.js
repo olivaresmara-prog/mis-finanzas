@@ -215,9 +215,19 @@ function render() {
   else if (nav.tab === 'more' && nav.sub === 'recurring') { title = 'Fijos y automáticos'; back = true; html = viewRecurring(); }
   else if (nav.tab === 'more' && nav.sub === 'movements') { title = 'Todos los movimientos'; back = true; html = viewAllMovements(); }
   else if (nav.tab === 'more') { title = 'Más'; html = viewMore(); }
-  $('#title').innerHTML = (back ? '<button class="back" data-action="back" aria-label="Volver">‹</button>' : '') + esc(title);
+  $('#title').innerHTML = (back ? `<button class="back" data-action="back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>${esc(backLabel())}</span></button>` : '') + `<span class="title-t">${esc(title)}</span>`;
   view.innerHTML = html;
   bindCharts();
+}
+
+/** Texto del botón de volver: adónde lleva. */
+function backLabel() {
+  if (nav.tab === 'home' && nav.group) return 'Inicio';
+  if (nav.tab === 'more') return 'Más';
+  const b = nav.back;
+  if (!b) return 'Inicio';
+  if (b.tab === 'home') return b.group ? (HOME_GROUPS.find((g) => g.key === b.group)?.title || 'Volver') : 'Inicio';
+  return { cuentas: 'Análisis', inversiones: 'Inversiones', more: b.sub === 'accounts' ? 'Volver' : 'Más' }[b.tab] || 'Volver';
 }
 
 // ─── Inicio ───
@@ -278,6 +288,45 @@ function donutSvg(parts, size = 96, label = 'Reparto') {
   const arcs = live.map((x) => { const len = (x.v / tot) * C; const el = `<circle cx="50" cy="50" r="${r}" stroke="${x.color}" stroke-dasharray="${Math.max(0.6, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off += len; return el; }).join('');
   return `<svg class="donut" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(label)}"><g transform="rotate(-90 50 50)" fill="none" stroke-width="16">${arcs}</g></svg>`;
 }
+/** Rosco pequeño que al tocarlo se amplía. */
+const donutButton = (src, parts, size, label) => { const svg = donutSvg(parts, size, label); return svg ? `<button class="donut-btn" data-action="donut-zoom" data-src="${src}" title="Ver porcentajes" aria-label="${esc(label)}: ver porcentajes">${svg}</button>` : ''; };
+
+/** Datos de un rosco: título, total y partes con nombre, valor y color. */
+function donutData(src) {
+  const bal = computeBalances(), list = accountsSorted();
+  if (src === 'home') {
+    const parts = HOME_GROUPS.map((g) => ({ name: g.title, v: list.filter((a) => g.kinds.includes(a.kind)).reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0), color: GROUP_SLICE[g.key] })).filter((x) => x.v);
+    return { title: 'Reparto del patrimonio', parts };
+  }
+  const g = HOME_GROUPS.find((x) => `group:${x.key}` === src); if (!g) return null;
+  return { title: `Reparto de ${g.title}`, parts: groupItems(g, bal).map((x) => ({ name: x.a.name, v: x.b.balance || 0, color: x.cv.slice })) };
+}
+
+/** Ventana con el rosco grande, los % fuera de cada porción y el desglose debajo. */
+function openDonutZoom(src) {
+  const d = donutData(src); if (!d) return;
+  const parts = d.parts.filter((x) => x.v > 0).sort((x, y) => y.v - x.v);
+  const tot = parts.reduce((s2, x) => s2 + x.v, 0); if (tot <= 0) return;
+  const cx = 160, cy = 140, r = 80, C = 2 * Math.PI * r, gap = parts.length > 1 ? 1.5 : 0;
+  let off = 0; const arcs = [], labels = [];
+  for (const x of parts) {
+    const frac = x.v / tot, len = frac * C;
+    arcs.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${x.color}" stroke-dasharray="${Math.max(0.8, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`);
+    const mid = ((off + len / 2) / C) * 2 * Math.PI - Math.PI / 2, R = r + 40;
+    labels.push({ x: cx + R * Math.cos(mid), y: cy + R * Math.sin(mid) + 5, t: `${frac >= 0.995 ? 100 : Math.max(frac < 0.01 ? 0 : 1, Math.round(frac * 100))} %`, small: frac < 0.01 });
+    off += len;
+  }
+  // Evita que las etiquetas de porciones contiguas se monten
+  for (let i = 1; i < labels.length; i++) {
+    const a = labels[i - 1], b = labels[i];
+    if (Math.abs(a.x - b.x) < 36 && Math.abs(a.y - b.y) < 16) b.y = a.y + (b.y >= a.y ? 16 : -16);
+  }
+  const txt = labels.map((l) => `<text x="${l.x.toFixed(1)}" y="${l.y.toFixed(1)}" text-anchor="middle" class="dz-l">${l.small ? '<1 %' : l.t}</text>`).join('');
+  const svg = `<svg class="dz-svg" viewBox="0 0 320 280" role="img" aria-label="${esc(d.title)}"><g transform="rotate(-90 ${cx} ${cy})" fill="none" stroke-width="40">${arcs.join('')}</g>${txt}
+    <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="dz-c1">Total</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="dz-c2">${hm(tot)}</text></svg>`;
+  const rows = parts.map((x) => `<li><i style="background:${x.color}"></i><span class="dz-n">${esc(x.name)}</span><span class="dz-p">${pct0(x.v, tot)}</span><span class="dz-v">${hm(x.v)}</span></li>`).join('');
+  openSheet(d.title, `${svg}<ul class="dz-list">${rows}</ul>`);
+}
 const pct0 = (v, t) => (t > 0 ? `${Math.round((v / t) * 100)} %` : '');
 
 const GROUP_ADD_LABEL = { cuentas: 'Nuevo movimiento', huchas: 'Nueva aportación', depositos: 'Nuevo depósito', pensiones: 'Nueva aportación', inversiones: 'Nueva aportación' };
@@ -315,7 +364,7 @@ function viewHome() {
         <div class="h2-big"><span class="big">${hm(t.total)}</span>
         <button class="h2-more" data-action="toggle-split" aria-expanded="${heroSplit}" aria-label="${heroSplit ? 'Ocultar desglose' : 'Ver disponible e inmovilizado'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${heroSplit ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button></div>
         <label class="switch"><span>Ocultar</span><input type="checkbox" data-action="toggle-hide" ${hideAmounts ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
-      ${donutSvg(gTot.map((x) => ({ v: x.v, color: GROUP_SLICE[x.g.key] })), 96, 'Reparto del patrimonio por grupos')}
+      ${donutButton('home', gTot.map((x) => ({ v: x.v, color: GROUP_SLICE[x.g.key] })), 96, 'Reparto del patrimonio por grupos')}
     </div>
     ${heroSplit ? `<div class="split">
       <div><div class="k">Disponible</div><div class="v">${hm(t.avail)}</div></div>
@@ -352,15 +401,14 @@ function viewHome() {
   return h;
 }
 
-/** Página de un grupo de Inicio: total, rosco y una tarjeta ancha por cuenta (de más a menos dinero). */
-function viewGroup(g) {
-  const bal = computeBalances(), flags = homeFlags(bal);
+/** Cuentas de un grupo (de más a menos dinero) con su color y su tarjeta. */
+function groupItems(g, bal) {
+  const flags = homeFlags(bal);
   const accs = accountsSorted().filter((a) => g.kinds.includes(a.kind)).sort((x, y) => (bal[y.id]?.balance || 0) - (bal[x.id]?.balance || 0));
-  const total = accs.reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0);
   const posTot = accs.reduce((s2, a) => s2 + Math.max(0, bal[a.id]?.balance || 0), 0);
   const hue = GROUP_HUE[g.key];
   let autoIdx = 0;
-  const items = accs.map((a) => {
+  return accs.map((a) => {
     const b = bal[a.id] || { balance: 0 };
     let cv, dot = '';
     if (a.color && RAMPS[a.color]) cv = colorVars(a.color, a.colorLevel || 's');
@@ -376,9 +424,15 @@ function viewGroup(g) {
     return { a, b, cv, html: `<button class="acard" style="${cv.style}" data-action="open-account" data-id="${a.id}">${kindIcon(a.kind)}
       <span class="gc-t"><span>${dot}${esc(a.name)}</span><small>${esc(sub)}${p}</small></span><span class="gc-v">${hm(b.balance)}</span><span class="gc-chev" aria-hidden="true">›</span></button>` };
   });
-  const donut = accs.length > 1 ? donutSvg(items.map((x) => ({ v: x.b.balance, color: x.cv.slice })), 96, `Reparto de ${g.title}`) : '';
-  return `<section class="hero2"><div class="h2-top"><div class="h2-main"><div class="label">${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}</div><div class="big">${hm(total)}</div></div>${donut}</div></section>
-    ${accs.length ? `<div class="gcards">${items.map((x) => x.html).join('')}</div>` : '<div class="card empty">No hay cuentas en este grupo.</div>'}`;
+}
+
+/** Página de un grupo de Inicio: total, rosco y una tarjeta ancha por cuenta. */
+function viewGroup(g) {
+  const bal = computeBalances(), items = groupItems(g, bal);
+  const total = items.reduce((s2, x) => s2 + (x.b.balance || 0), 0);
+  const donut = items.length > 1 ? donutButton(`group:${g.key}`, items.map((x) => ({ v: x.b.balance, color: x.cv.slice })), 96, `Reparto de ${g.title}`) : '';
+  return `<section class="hero2"><div class="h2-top"><div class="h2-main"><div class="label">${items.length} ${items.length === 1 ? 'cuenta' : 'cuentas'}</div><div class="big">${hm(total)}</div></div>${donut}</div></section>
+    ${items.length ? `<div class="gcards">${items.map((x) => x.html).join('')}</div>` : '<div class="card empty">No hay cuentas en este grupo.</div>'}`;
 }
 
 function movRow(m, ctxAccountId = null) {
@@ -1195,7 +1249,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.18</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.19</p>`;
 }
 
 function recRow(r) {
@@ -1604,6 +1658,7 @@ document.addEventListener('click', async (e) => {
     case 'am-next': accMonth = accMonth.m === 11 ? { y: accMonth.y + 1, m: 0 } : { y: accMonth.y, m: accMonth.m + 1 }; render(); break;
     case 'acc-tab': accTab = el.dataset.k; render(); break;
     case 'toggle-hide': hideAmounts = !hideAmounts; prefSet('mf-hide-amounts', hideAmounts); render(); break;
+    case 'donut-zoom': openDonutZoom(el.dataset.src); break;
     case 'toggle-split': heroSplit = !heroSplit; prefSet('mf-hero-split', heroSplit); render(); break;
     case 'open-group': nav = { tab: 'home', group: el.dataset.g }; render(); window.scrollTo(0, 0); break;
     case 'group-add': {
