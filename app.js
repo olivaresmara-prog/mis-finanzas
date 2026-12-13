@@ -210,7 +210,7 @@ function render() {
   else if (nav.tab === 'home') html = viewHome();
   else if (nav.tab === 'accounts' && nav.accountId) { const a = acc(nav.accountId); if (!a) { nav = { tab: 'home' }; return render(); } title = a.name; back = true; html = withChartWidth(wideCharts() ? 680 : 340, () => viewAccount(a)); }
   else if (nav.tab === 'accounts' || (nav.tab === 'more' && nav.sub === 'accounts')) { nav = { tab: 'more', sub: 'accounts' }; title = 'Todas las cuentas'; back = true; html = viewAccounts(); }
-  else if (nav.tab === 'cuentas') { title = 'Análisis de datos'; html = withChartWidth(wideCharts() ? 680 : 340, viewCuentas); }
+  else if (nav.tab === 'cuentas') { const sec = ANALISIS.find((x) => x.k === nav.sub); title = sec ? sec.title : 'Análisis de datos'; back = !!sec; html = withChartWidth(wideCharts() ? 680 : 340, viewCuentas); }
   else if (nav.tab === 'inversiones') { title = 'Inversiones'; html = withChartWidth(wideCharts() ? 680 : 340, viewInversiones); }
   else if (nav.tab === 'more' && nav.sub === 'recurring') { title = 'Fijos y automáticos'; back = true; html = viewRecurring(); }
   else if (nav.tab === 'more' && nav.sub === 'movements') { title = 'Todos los movimientos'; back = true; html = viewAllMovements(); }
@@ -223,6 +223,7 @@ function render() {
 /** Texto del botón de volver: adónde lleva. */
 function backLabel() {
   if (nav.tab === 'home' && nav.group) return 'Inicio';
+  if (nav.tab === 'cuentas' && nav.sub) return 'Análisis';
   if (nav.tab === 'more') return 'Más';
   const b = nav.back;
   if (!b) return 'Inicio';
@@ -1129,33 +1130,26 @@ const CT_SVG = {
   evo: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
 };
 let cuentasView = 'metas';
+const ANALISIS = [
+  { k: 'metas', title: 'Presupuestos y metas', hue: 'lila' },
+  { k: 'pat', title: 'Evolución del patrimonio', hue: 'azul' },
+  { k: 'evo', title: 'Evolución de cuentas', hue: 'turquesa' },
+];
 function viewCuentas() {
   if (!S.accounts.length) return '<div class="card empty"><p>Crea tus cuentas en Inicio para ver aquí su evolución.</p></div>';
-  const t = totals(computeBalances());
-  const ma = metasAccount();
-  let metaVal = 'Configurar', sobVal = '—';
-  if (ma) {
-    const ps = metasPeriods(ma);
-    if (ps.length) {
-      const d = metasPeriodData(ma, ps[ps.length - 1]); // el botón siempre muestra el periodo actual
-      metaVal = `Quedan ${money(d.rem)}`;
-      sobVal = signed(metasPeriodData(ma, ps[ps.length - 1]).sobrante);
-    }
-  }
-  const list = accountsSorted().filter((a) => !isSavingsAcc(a));
   const icon = (k) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CT_SVG[k]}</svg>`;
-  const tile = (k, title, val) => `<button class="ctile ${cuentasView === k ? 'on' : ''}" data-action="cv" data-k="${k}">${icon(k)}<span class="ct">${title}</span><span class="cv">${val}</span></button>`;
-  if (cuentasView === 'sob') cuentasView = 'metas';
-  let h = `<div class="ctiles three">${tile('metas', 'Metas', metaVal)}${tile('pat', 'Patrimonio', money(t.total))}${tile('evo', 'Por cuenta', `${list.length} cuentas`)}</div>`;
-  if (cuentasView === 'metas') h += `<section class="card"><h2>Metas · ${esc(ma ? ma.name : 'cuenta nómina')}</h2>${metasSection()}</section>`;
-  else if (cuentasView === 'pat') h += `<section class="card"><h2>Patrimonio total · fin de cada mes</h2>${chartPatrimonio()}</section>`;
-  else if (list.length) {
-    if (!cuentaEvo || !list.some((a) => a.id === cuentaEvo)) cuentaEvo = list[0].id;
-    h += `<section class="card"><h2>Evolución de cada cuenta</h2>
-      <div class="seg" style="flex-wrap:wrap">${list.map((x) => `<button type="button" class="${x.id === cuentaEvo ? 'on' : ''}" data-action="cuenta-evo" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
-      ${chartValueVsContributed('chart-cta', investSeries(new Set([cuentaEvo])), false)}</section>`;
-  }
-  return h;
+  const sec = ANALISIS.find((x) => x.k === nav.sub);
+  // Pantalla inicial: solo los tres botones
+  if (!sec) return `<div class="gcards">${ANALISIS.map((x) => `<button class="acard an-card" style="${colorVars(x.hue, 's').style}" data-action="analisis-open" data-k="${x.k}">${icon(x.k)}<span class="gc-t">${x.title}</span><span class="gc-chev" aria-hidden="true">›</span></button>`).join('')}</div>`;
+  const ma = metasAccount();
+  if (sec.k === 'metas') return `<section class="card"><h2>Metas · ${esc(ma ? ma.name : 'cuenta nómina')}</h2>${metasSection()}</section>`;
+  if (sec.k === 'pat') return `<section class="card"><h2>Patrimonio total · fin de cada mes</h2>${chartPatrimonio()}</section>`;
+  const list = accountsSorted().filter((a) => !isSavingsAcc(a));
+  if (!list.length) return '<div class="card empty"><p>No hay cuentas para mostrar.</p></div>';
+  if (!cuentaEvo || !list.some((a) => a.id === cuentaEvo)) cuentaEvo = list[0].id;
+  return `<section class="card"><h2>Evolución de cada cuenta</h2>
+    <div class="seg" style="flex-wrap:wrap">${list.map((x) => `<button type="button" class="${x.id === cuentaEvo ? 'on' : ''}" data-action="cuenta-evo" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+    ${chartValueVsContributed('chart-cta', investSeries(new Set([cuentaEvo])), false)}</section>`;
 }
 
 // ─── Pestaña Inversiones ───
@@ -1249,7 +1243,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.19</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.20</p>`;
 }
 
 function recRow(r) {
@@ -1672,6 +1666,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'iv': invView = el.dataset.k; render(); break;
     case 'cv': cuentasView = el.dataset.k; render(); break;
+    case 'analisis-open': nav = { tab: 'cuentas', sub: el.dataset.k }; render(); window.scrollTo(0, 0); break;
     case 'mt-prev': metasIdx = Math.max(0, (metasIdx ?? 0) - 1); render(); break;
     case 'mt-next': metasIdx = (metasIdx ?? 0) + 1; render(); break;
     case 'mt-config': openMetasConfig(); break;

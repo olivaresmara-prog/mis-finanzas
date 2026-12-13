@@ -411,3 +411,5 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .dz-n { flex: 1; min-width: 0; }
 .dz-p { width: 48px; text-align: right; color: var(--muted); }
 .dz-v { min-width: 96px; text-align: right; font-weight: 600; }
+.an-card { padding: 18px 16px; }
+.an-card .gc-t { font-size: 16.5px; }
