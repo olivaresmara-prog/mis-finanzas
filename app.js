@@ -246,6 +246,40 @@ const HOME_GROUPS = [
   { key: 'pensiones', title: 'Planes de pensiones', kinds: ['pension'] },
   { key: 'inversiones', title: 'Inversiones', kinds: ['inversion', 'robo'] },
 ];
+// Colores para los botones de cada cuenta (stops 50,100,200,400,600,800,900)
+const RAMPS = {
+  azul: { label: 'Azul', c: ['#E6F1FB', '#B5D4F4', '#85B7EB', '#378ADD', '#185FA5', '#0C447C', '#042C53'] },
+  naranja: { label: 'Naranja', c: ['#FAECE7', '#F5C4B3', '#F0997B', '#D85A30', '#993C1D', '#712B13', '#4A1B0C'] },
+  rojo: { label: 'Rojo', c: ['#FCEBEB', '#F7C1C1', '#F09595', '#E24B4A', '#A32D2D', '#791F1F', '#501313'] },
+  lila: { label: 'Lila', c: ['#EEEDFE', '#CECBF6', '#AFA9EC', '#7F77DD', '#534AB7', '#3C3489', '#26215C'] },
+  rosa: { label: 'Rosa', c: ['#FBEAF0', '#F4C0D1', '#ED93B1', '#D4537E', '#993556', '#72243E', '#4B1528'] },
+  ambar: { label: 'Ámbar', c: ['#FAEEDA', '#FAC775', '#EF9F27', '#BA7517', '#854F0B', '#633806', '#412402'] },
+  verde: { label: 'Verde', c: ['#EAF3DE', '#C0DD97', '#97C459', '#639922', '#3B6D11', '#27500A', '#173404'] },
+  turquesa: { label: 'Turquesa', c: ['#E1F5EE', '#9FE1CB', '#5DCAA5', '#1D9E75', '#0F6E56', '#085041', '#04342C'] },
+  gris: { label: 'Gris', c: ['#F1EFE8', '#D3D1C7', '#B4B2A9', '#888780', '#5F5E5A', '#444441', '#2C2C2A'] },
+};
+const COLOR_LEVELS = { s: 'Suave', m: 'Media', i: 'Intensa' };
+// Fondo, texto, subtítulo y porción del rosco (modo claro y oscuro) según la intensidad
+function colorVars(hue, level) {
+  const c = (RAMPS[hue] || RAMPS.azul).c;
+  const L = { s: [c[0], c[5], c[4], c[1]], m: [c[2], c[6], c[5], c[2]], i: [c[3], '#fff', c[0], c[3]] }[level] || [c[0], c[5], c[4], c[1]];
+  const D = { s: [c[5], c[1], c[2], c[2]], m: [c[4], c[0], c[1], c[3]], i: [c[3], '#fff', c[0], c[4]] }[level] || [c[5], c[1], c[2], c[2]];
+  return { slice: L[3], style: `--cb:${L[0]};--cf:${L[1]};--cs:${L[2]};--cbd:${D[0]};--cfd:${D[1]};--csd:${D[2]}` };
+}
+const GROUP_HUE = { cuentas: 'azul', huchas: 'verde', depositos: 'ambar', pensiones: 'rosa', inversiones: 'turquesa' };
+const GROUP_SLICE = { cuentas: '#378ADD', huchas: '#639922', depositos: '#BA7517', pensiones: '#D4537E', inversiones: '#1D9E75' };
+const AUTO_SHADES = [5, 4, 3, 2, 1, 6];
+/** Rosco SVG a partir de [{ v, color }]. */
+function donutSvg(parts, size = 96, label = 'Reparto') {
+  const tot = parts.reduce((s2, x) => s2 + Math.max(0, x.v), 0);
+  if (tot <= 0) return '';
+  const r = 38, C = 2 * Math.PI * r, live = parts.filter((x) => x.v > 0), gap = live.length > 1 ? 1.2 : 0;
+  let off = 0;
+  const arcs = live.map((x) => { const len = (x.v / tot) * C; const el = `<circle cx="50" cy="50" r="${r}" stroke="${x.color}" stroke-dasharray="${Math.max(0.6, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off += len; return el; }).join('');
+  return `<svg class="donut" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(label)}"><g transform="rotate(-90 50 50)" fill="none" stroke-width="16">${arcs}</g></svg>`;
+}
+const pct0 = (v, t) => (t > 0 ? `${Math.round((v / t) * 100)} %` : '');
+
 const GROUP_ADD_LABEL = { cuentas: 'Nuevo movimiento', huchas: 'Nueva aportación', depositos: 'Nuevo depósito', pensiones: 'Nueva aportación', inversiones: 'Nueva aportación' };
 
 function accountTile(a, b, flag) {
@@ -272,12 +306,16 @@ function viewHome() {
   const bal = computeBalances(), t = totals(bal);
   const pend = pendingRecurring();
 
+  const list0 = accountsSorted();
+  const gTot = HOME_GROUPS.map((g) => ({ g, v: list0.filter((a) => g.kinds.includes(a.kind)).reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0) }));
+  const gSum = gTot.reduce((s2, x) => s2 + Math.max(0, x.v), 0);
   let h = `<section class="hero2">
     <div class="h2-top">
-      <div><div class="label">Patrimonio total</div>
+      <div class="h2-main"><div class="label">Patrimonio total</div>
         <div class="h2-big"><span class="big">${hm(t.total)}</span>
-        <button class="h2-more" data-action="toggle-split" aria-expanded="${heroSplit}" aria-label="${heroSplit ? 'Ocultar desglose' : 'Ver disponible e inmovilizado'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${heroSplit ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button></div></div>
-      <label class="switch"><span>Ocultar</span><input type="checkbox" data-action="toggle-hide" ${hideAmounts ? 'checked' : ''}><i aria-hidden="true"></i></label>
+        <button class="h2-more" data-action="toggle-split" aria-expanded="${heroSplit}" aria-label="${heroSplit ? 'Ocultar desglose' : 'Ver disponible e inmovilizado'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${heroSplit ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button></div>
+        <label class="switch"><span>Ocultar</span><input type="checkbox" data-action="toggle-hide" ${hideAmounts ? 'checked' : ''}><i aria-hidden="true"></i></label></div>
+      ${donutSvg(gTot.map((x) => ({ v: x.v, color: GROUP_SLICE[x.g.key] })), 96, 'Reparto del patrimonio por grupos')}
     </div>
     ${heroSplit ? `<div class="split">
       <div><div class="k">Disponible</div><div class="v">${hm(t.avail)}</div></div>
@@ -306,7 +344,7 @@ function viewHome() {
     const fl = accs.map((a) => flags[a.id]).filter(Boolean);
     return `<div class="gcard-row k-${g.kinds[0]}">
       <button class="gcard" data-action="open-group" data-g="${g.key}">${kindIcon(g.kinds[0])}
-        <span class="gc-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${fl.length ? ` · ${esc(fl.length === 1 ? fl[0].toLowerCase() : `${fl.length} avisos`)}` : ''}</small></span>
+        <span class="gc-t">${g.title}<small>${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}${total > 0 && gSum > 0 ? ` · ${pct0(total, gSum)}` : ''}${fl.length ? ` · ${esc(fl.length === 1 ? fl[0].toLowerCase() : `${fl.length} avisos`)}` : ''}</small></span>
         <span class="gc-v">${hm(total)}</span><span class="gc-chev" aria-hidden="true">›</span></button>
       <button class="gplus" data-action="group-add" data-g="${g.key}" aria-label="${GROUP_ADD_LABEL[g.key]}" title="${GROUP_ADD_LABEL[g.key]}">+</button></div>`;
   }).join('') + '</div>';
@@ -314,14 +352,33 @@ function viewHome() {
   return h;
 }
 
-/** Página de un grupo de Inicio: total del grupo y sus cuentas. */
+/** Página de un grupo de Inicio: total, rosco y una tarjeta ancha por cuenta (de más a menos dinero). */
 function viewGroup(g) {
   const bal = computeBalances(), flags = homeFlags(bal);
-  const accs = accountsSorted().filter((a) => g.kinds.includes(a.kind));
+  const accs = accountsSorted().filter((a) => g.kinds.includes(a.kind)).sort((x, y) => (bal[y.id]?.balance || 0) - (bal[x.id]?.balance || 0));
   const total = accs.reduce((s2, a) => s2 + (bal[a.id]?.balance || 0), 0);
-  return `<section class="hero2 gpage-head k-${g.kinds[0]}"><div class="label">${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}</div><div class="big">${hm(total)}</div></section>
-    ${accs.length ? `<div class="tiles">${accs.map((a) => accountTile(a, bal[a.id], flags[a.id])).join('')}</div>` : '<div class="card empty">No hay cuentas en este grupo.</div>'}
-    <div class="add-row"><button class="btn" data-action="group-add" data-g="${g.key}">${GROUP_ADD_LABEL[g.key]}</button></div>`;
+  const posTot = accs.reduce((s2, a) => s2 + Math.max(0, bal[a.id]?.balance || 0), 0);
+  const hue = GROUP_HUE[g.key];
+  let autoIdx = 0;
+  const items = accs.map((a) => {
+    const b = bal[a.id] || { balance: 0 };
+    let cv, dot = '';
+    if (a.color && RAMPS[a.color]) cv = colorVars(a.color, a.colorLevel || 's');
+    else {
+      const shade = RAMPS[hue].c[AUTO_SHADES[autoIdx++ % AUTO_SHADES.length]];
+      cv = { ...colorVars(hue, 's'), slice: shade };
+      dot = `<i class="ac-dot" style="background:${shade}"></i>`;
+    }
+    let sub = a.available ? 'Disponible' : 'Inmovilizado';
+    if (a.kind === 'deposito' && a.maturityDate) sub = flags[a.id] || `Vence ${fmtDate(a.maturityDate)}`;
+    else if (showGain(a) && b.gain && !hideAmounts) sub = `${signed(b.gain)}${b.gainPct !== null ? ` (${pct(b.gainPct)})` : ''}`;
+    const p = posTot > 0 && b.balance > 0 ? ` · ${pct0(b.balance, posTot)}` : '';
+    return { a, b, cv, html: `<button class="acard" style="${cv.style}" data-action="open-account" data-id="${a.id}">${kindIcon(a.kind)}
+      <span class="gc-t"><span>${dot}${esc(a.name)}</span><small>${esc(sub)}${p}</small></span><span class="gc-v">${hm(b.balance)}</span><span class="gc-chev" aria-hidden="true">›</span></button>` };
+  });
+  const donut = accs.length > 1 ? donutSvg(items.map((x) => ({ v: x.b.balance, color: x.cv.slice })), 96, `Reparto de ${g.title}`) : '';
+  return `<section class="hero2"><div class="h2-top"><div class="h2-main"><div class="label">${accs.length} ${accs.length === 1 ? 'cuenta' : 'cuentas'}</div><div class="big">${hm(total)}</div></div>${donut}</div></section>
+    ${accs.length ? `<div class="gcards">${items.map((x) => x.html).join('')}</div>` : '<div class="card empty">No hay cuentas en este grupo.</div>'}`;
 }
 
 function movRow(m, ctxAccountId = null) {
@@ -1138,7 +1195,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas · v3.17</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas · v3.18</p>`;
 }
 
 function recRow(r) {
@@ -1302,6 +1359,13 @@ function openAccountForm(a = null, preset = {}) {
       <label><span>Fecha de inicio</span><input type="date" name="startDate" value="${x.startDate || x.initialDate || today()}"></label></div>
       <label><span>Fecha de vencimiento</span><input type="date" name="maturityDate" value="${x.maturityDate || ''}"></label>
       <p class="hint">Te avisaré 30 días antes del vencimiento.</p></div>
+    <div class="colorpick"><span class="cp-label">Color del botón</span>
+      <div class="cp-swatches" role="radiogroup" aria-label="Color del botón">
+        <label class="cp-sw cp-auto" title="Automático (tonos del grupo)"><input type="radio" name="color" value="" ${!x.color ? 'checked' : ''}><span>Auto</span></label>
+        ${Object.entries(RAMPS).map(([k, r]) => `<label class="cp-sw" title="${r.label}"><input type="radio" name="color" value="${k}" ${x.color === k ? 'checked' : ''}><span style="background:${r.c[3]}" aria-label="${r.label}"></span></label>`).join('')}
+      </div>
+      <div class="cp-levels" data-cp-levels>${Object.entries(COLOR_LEVELS).map(([k, l]) => `<label><input type="radio" name="colorLevel" value="${k}" ${(x.colorLevel || 's') === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <div class="cp-preview" data-cp-preview></div></div>
     ${editing ? `<label class="check"><input type="checkbox" name="archived" ${x.archived ? 'checked' : ''}> Archivada (oculta, p. ej. depósito cancelado)</label>` : ''}
     <p class="err" hidden></p>
     <div class="actions">${editing ? '<button type="button" class="btn danger" data-del>Eliminar</button>' : ''}<span class="spacer"></span>
@@ -1316,6 +1380,17 @@ function openAccountForm(a = null, preset = {}) {
     };
     f.metasAccount.addEventListener('change', () => sync(false));
     f.kind.addEventListener('change', () => sync(true)); sync(false);
+    // Vista previa del color elegido
+    const syncColor = () => {
+      const hue = f.querySelector('[name=color]:checked')?.value || '', lvl = f.querySelector('[name=colorLevel]:checked')?.value || 's';
+      $('[data-cp-levels]', f).hidden = !hue;
+      const grp = HOME_GROUPS.find((gg) => gg.kinds.includes(f.kind.value));
+      const cv = colorVars(hue || GROUP_HUE[grp?.key] || 'azul', hue ? lvl : 's');
+      $$('[data-cp-levels] span', f).forEach((sp, i) => { const v = colorVars(hue || 'azul', ['s', 'm', 'i'][i]); sp.setAttribute('style', v.style); });
+      $('[data-cp-preview]', f).innerHTML = `<div class="acard" style="${cv.style}">${kindIcon(f.kind.value)}<span class="gc-t">${esc(f.name.value || 'Nombre de la cuenta')}<small>Vista previa</small></span></div>`;
+    };
+    f.addEventListener('change', (ev) => { if (['color', 'colorLevel', 'kind'].includes(ev.target.name)) syncColor(); });
+    f.name.addEventListener('input', syncColor); syncColor();
     $('[data-del]', f)?.addEventListener('click', () => {
       if (hasMovs) { alert('Esta cuenta tiene movimientos. Puedes marcarla como "Archivada" para ocultarla sin perder el historial.'); return; }
       if (confirm(`¿Eliminar la cuenta "${a.name}"?`)) { store.remove('accounts', a.id); closeSheet(); nav = { tab: 'home' }; render(); toast('Cuenta eliminada'); }
@@ -1327,6 +1402,8 @@ function openAccountForm(a = null, preset = {}) {
       if (!Number.isFinite(ib)) { err.textContent = 'Saldo inicial no válido.'; err.hidden = false; return; }
       const kind = f.kind.value;
       const data = { name: f.name.value.trim(), kind, available: f.available.checked, initialBalance: round2(ib), initialDate: f.initialDate.value || today() };
+      const col = f.querySelector('[name=color]:checked')?.value || '';
+      data.color = col || null; data.colorLevel = col ? (f.querySelector('[name=colorLevel]:checked')?.value || 's') : null;
       const ic = f.initialContributed.value.trim();
       data.initialContributed = INVEST_KINDS.includes(kind) && ic ? round2(parseAmount(ic)) : null;
       data.valuationFreq = INVEST_KINDS.includes(kind) ? f.valuationFreq.value : null;
