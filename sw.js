@@ -1,8 +1,8 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube este número cuando publiques cambios para forzar la actualización.
-const CACHE = 'mis-finanzas-v44';
+const CACHE = 'mis-finanzas-v45';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './store.js', './firebase-config.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+  './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
