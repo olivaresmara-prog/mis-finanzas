@@ -507,3 +507,18 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 @media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis .kpi:first-child { grid-column: 1 / -1; } }
 .mc-st.ok { color: var(--accent); }
 .mc-st { font-size: 14px; }
+
+/* Metas: fórmula del dinero del mes y rosco */
+.mt-head { background: var(--card); box-shadow: var(--shadow); }
+.mt-formula { display: flex; align-items: stretch; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+.mt-formula .op { display: flex; align-items: center; color: var(--muted); font-size: 17px; }
+.pill { border-radius: 10px; padding: 6px 10px; text-align: center; display: flex; flex-direction: column; }
+.pill small { font-size: 11.5px; } .pill b { font-size: 14.5px; white-space: nowrap; }
+.p-nom { background: #FAECE7; color: #712B13; } .p-nom small { color: #993C1D; }
+.p-rem { background: #EAF3DE; color: #27500A; } .p-rem small { color: #3B6D11; }
+.p-tot { background: #E6F1FB; color: #0C447C; } .p-tot small { color: #185FA5; }
+@media (prefers-color-scheme: dark) { .p-nom { background: #712B13; color: #FAECE7; } .p-nom small { color: #F5C4B3; } .p-rem { background: #27500A; color: #EAF3DE; } .p-rem small { color: #C0DD97; } .p-tot { background: #0C447C; color: #E6F1FB; } .p-tot small { color: #B5D4F4; } }
+.mt-donut { display: block; width: 190px; height: 190px; margin: 4px auto 6px; }
+.dz-c2.big { font-size: 20px; } .dz-c2.neg { fill: var(--neg); }
+.mt-legend { margin-top: 2px; }
+@media (max-width: 420px) { .pill { padding: 5px 8px; } .pill b { font-size: 13.5px; } .mt-formula { gap: 4px; } }

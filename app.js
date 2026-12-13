@@ -1089,6 +1089,21 @@ function metasSection() {
   const GIVE = ['d', 'a', 'i'];
   const used = d.salidas;
   const avail = d.nomina + d.extra + d.before + d.otherIn, cash = avail - used, usedPct = avail > 0 ? used / avail : 0;
+  // Rosco del mes: gastos, ahorro e inversión y lo que queda en la cuenta
+  const cashLabel = current ? 'Te quedan este mes' : 'Ahorros este mes';
+  const mesParts = [
+    { name: 'Gastos', v: round2(d.r.h + d.r.c + d.r.d), color: '#E24B4A' },
+    { name: 'Ahorro e inversión', v: round2(d.r.a + d.r.i), color: '#639922' },
+    { name: cashLabel, v: round2(cash), color: '#B4B2A9' },
+  ];
+  const mesDonut = (() => {
+    const tot = mesParts.reduce((s2, x) => s2 + Math.max(0, x.v), 0);
+    const r = 78, C = 2 * Math.PI * r, live = mesParts.filter((x) => x.v > 0), gap = live.length > 1 ? 2 : 0;
+    let off = 0;
+    const arcs = tot > 0 ? live.map((x) => { const len = (x.v / tot) * C; const el = `<circle cx="100" cy="100" r="${r}" stroke="${x.color}" stroke-dasharray="${Math.max(0.8, len - gap).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off += len; return el; }).join('') : `<circle cx="100" cy="100" r="${r}" stroke="var(--line)"/>`;
+    return `<svg class="mt-donut" viewBox="0 0 200 200" role="img" aria-label="Reparto del dinero del mes"><g transform="rotate(-90 100 100)" fill="none" stroke-width="26">${arcs}</g>
+      <text x="100" y="93" text-anchor="middle" class="dz-c1">${cashLabel}</text><text x="100" y="117" text-anchor="middle" class="dz-c2 big${cash < -0.005 ? ' neg' : ''}">${money(cash)}</text></svg>`;
+  })();
   const marker = (on) => (on ? `<i class="mk" style="left:${(dayFrac * 100).toFixed(1)}%"></i>` : '');
   const label = (m) => (m.type === 'transfer' ? `${m.note || 'Traspaso'} (a ${accName(m.toAccountId)})` : m.note || normCat(m.category));
 
@@ -1119,17 +1134,15 @@ function metasSection() {
       <div class="mt-when"><strong>${monthLabel(p.labelY, p.labelM)}</strong><small>${fmtShort(p.start)} – ${p.end ? fmtShort(p.end) : 'hoy'}${current ? ` (día ${dayN} de ${total})` : ''}</small></div>
       <button class="mt-arrow" data-action="mt-next" aria-label="Periodo siguiente" ${metasIdx === periods.length - 1 ? 'disabled' : ''}>›</button></div>
     <section class="mt-head">
-      <div class="mt-h1"><span>${current ? 'Te quedan este mes' : `Quedó en la cuenta a ${fmtShort(p.end)}`}</span></div>
-      <div class="mt-big"><strong class="${cash < -0.005 ? 'neg' : ''}">${money(cash)}</strong></div>
-      <div class="mc-bar big"><i style="width:${Math.min(100, Math.max(0, usedPct * 100)).toFixed(1)}%;background:${usedPct > 1 ? 'var(--neg)' : 'var(--accent)'}"></i>${marker(current)}</div>
-      <div class="mt-h2"><span>Usado ${money(used)} (${Math.round(usedPct * 100)} %)</span>${current ? '<span>| = hoy</span>' : ''}</div>
-      <div class="mt-src">
-        <div><span>Nómina</span><span>${money(d.nomina)}</span></div>
-        ${d.extra ? `<div><span>+ Paga extra${ma.metasExtraToInvest ? ' (va entera a Inversión)' : ''}</span><span>${money(d.extra)}</span></div>` : ''}
-        <div><span>+ Remanentes de meses anteriores</span><span>${money(d.before)}</span></div>
-        ${d.otherIn ? `<div><span>+ Otras entradas</span><span>${money(d.otherIn)}</span></div>` : ''}
-        <div class="tot"><span>= Dinero del mes</span><span>${money(avail)}</span></div>
+      <div class="mt-formula">
+        <div class="pill p-nom"><small>Nómina</small><b>${money(d.nomina)}</b></div>
+        ${d.extra ? `<span class="op">+</span><div class="pill p-nom"><small>Paga extra</small><b>${money(d.extra)}</b></div>` : ''}
+        ${d.otherIn ? `<span class="op">+</span><div class="pill p-nom"><small>Otras entradas</small><b>${money(d.otherIn)}</b></div>` : ''}
+        <span class="op">+</span><div class="pill p-rem"><small>Remanentes</small><b>${money(d.before)}</b></div>
+        <span class="op">=</span><div class="pill p-tot"><small>Dinero del mes</small><b>${money(avail)}</b></div>
       </div>
+      ${mesDonut}
+      <ul class="dz-list mt-legend">${mesParts.map((x) => `<li><i style="background:${x.color}"></i><span class="dz-n">${x.name}</span><span class="dz-p">${avail > 0 ? `${Math.round((Math.max(0, x.v) / avail) * 100)} %` : ''}</span><span class="dz-v">${money(x.v)}</span></li>`).join('')}</ul>
     </section>
     ${blocks}
     <div class="mt-actions">${periods.length > 1 ? `<button class="btn secondary" data-action="mt-hist" aria-expanded="${metasUI.hist}">Histórico</button>` : ''}<button class="btn secondary" data-action="mt-config">Configurar metas</button></div>
@@ -1378,7 +1391,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas v3.27</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas v3.28</p>`;
 }
 
 function recRow(r) {
