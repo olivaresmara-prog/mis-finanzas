@@ -505,3 +505,5 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .sel-tile b { display: block; }
 .kpi strong { white-space: normal; overflow: visible; }
 @media (max-width: 520px) { .kpis { grid-template-columns: 1fr 1fr; } .kpis .kpi:first-child { grid-column: 1 / -1; } }
+.mc-st.ok { color: var(--accent); }
+.mc-st { font-size: 14px; }

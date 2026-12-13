@@ -1095,12 +1095,13 @@ function metasSection() {
   const card = (k) => {
     const meta = d.meta[k], real = d.r[k], rem = meta - real, give = GIVE.includes(k);
     const frac = meta > 0 ? real / meta : real > 0 ? 1 : 0;
+    // Mismo criterio en todas: hasta el objetivo (verde), objetivo cumplido (azul), te pasas (rojo)
     let st, cls;
-    if (give) { if (rem > 0.005) { st = `falta ${money(rem)}`; cls = 'muted'; } else { st = '✓ cumplido'; cls = 'pos'; } }
-    else if (rem < -0.005) { st = `te pasas ${money(-rem)}`; cls = 'neg'; }
-    else { st = `quedan ${money(rem)}`; cls = current && frac > dayFrac + 0.1 ? 'warn' : 'pos'; }
+    if (rem > 0.005) { st = `Hasta el objetivo: ${money(rem)}`; cls = 'pos'; }
+    else if (rem >= -0.005) { st = '✓ Objetivo cumplido'; cls = 'ok'; }
+    else { st = `Te pasas en ${money(-rem)}`; cls = 'neg'; }
     const open = metasUI.open.has(k), movs = d.real[k], showAll = metasUI.all.has(k);
-    const extra = give && rem < -0.005 ? ` (${money(-rem)} de más)` : '';
+    const extra = '';
     const perDay = k === 'c' && current && rem > 0.005 ? `<span>~${money(rem / daysLeft)}/día hasta la nómina</span>` : '';
     const list = open ? `<div class="mc-movs">${movs.length ? (showAll ? movs : movs.slice(0, 3)).map((m) => `<div class="mc-mov" data-action="edit-mov" data-id="${m.id}"><span>${fmtShort(m.date)}: ${esc(label(m))}</span><span>${signed(-(+m.amount || 0))}</span></div>`).join('')
       + (!showAll && movs.length > 3 ? `<button class="mc-more" data-action="mc-more" data-k="${k}">+ ${movs.length - 3} ${movs.length - 3 === 1 ? 'movimiento más' : 'movimientos más'}</button>` : '')
@@ -1108,7 +1109,7 @@ function metasSection() {
     return `<div class="mcard${open ? ' open' : ''}">
       <button class="mc-head" data-action="mc-toggle" data-k="${k}" aria-expanded="${open}">
         <span class="mc-top">${metaIcon(k)}<span class="mc-name">${META_GROUPS[k]}</span><span class="mc-st ${cls}">${st}</span></span>
-        <span class="mc-bar"><i style="width:${Math.min(100, Math.max(real > 0 ? 2 : 0, frac * 100)).toFixed(1)}%;background:${!give && rem < -0.005 ? 'var(--neg)' : META_STYLE[k].color}"></i>${marker(current && !give)}</span>
+        <span class="mc-bar"><i style="width:${Math.min(100, Math.max(real > 0 ? 2 : 0, frac * 100)).toFixed(1)}%;background:${rem < -0.005 ? 'var(--neg)' : META_STYLE[k].color}"></i>${marker(current && !give)}</span>
         <span class="mc-sub"><span>${give ? 'Has puesto' : 'Has gastado'} ${money(real)} de ${money(meta)}${extra}</span>${perDay}</span>
       </button>${list}</div>`;
   };
@@ -1377,7 +1378,7 @@ function viewMore() {
            <button class="btn danger small" data-action="logout">Cerrar sesión</button>`
         : `<p style="margin:0">📱 <strong>Modo local</strong>: los datos solo se guardan en este navegador. Para sincronizar móvil y ordenador, configura Firebase siguiendo el README.</p>`}
     </section>
-    <p class="hint" style="text-align:center">Mis Finanzas v3.26</p>`;
+    <p class="hint" style="text-align:center">Mis Finanzas v3.27</p>`;
 }
 
 function recRow(r) {
